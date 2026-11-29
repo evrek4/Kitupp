@@ -1,6 +1,9 @@
 package com.evrek.kitupp
 
 import okhttp3.Dns
+import okhttp3.Interceptor
+import okhttp3.Request
+import okhttp3.Response
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.dnsoverhttps.DnsOverHttps
@@ -92,6 +95,7 @@ object Net {
             .followRedirects(true)
             .followSslRedirects(true)
             .dns(dns)
+            .addInterceptor(TuruzHeaders())
         try {
             val provider = Conscrypt.newProvider()
             val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
@@ -204,5 +208,67 @@ class SplitOutputStream(private val base: OutputStream, private val socket: Sock
             return i
         }
         return -1
+    }
+}
+
+/**
+ * Turuz istekleri için tarayıcı başlıkları. Sunucu 403/503 verirse sıradaki kimlikle tekrar dener
+ * ve çalışanı hatırlar.
+ */
+class TuruzHeaders : Interceptor {
+    companion object {
+        @Volatile var index = 0
+        val profiles: List<Map<String, String>> = listOf(
+            mapOf(
+                "User-Agent" to "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+                "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+                "Accept-Language" to "tr-TR,tr;q=0.9,az;q=0.8,en;q=0.7",
+                "Upgrade-Insecure-Requests" to "1",
+                "sec-ch-ua" to "\"Google Chrome\";v=\"131\", \"Chromium\";v=\"131\", \"Not_A Brand\";v=\"24\"",
+                "sec-ch-ua-mobile" to "?1",
+                "sec-ch-ua-platform" to "\"Android\"",
+                "Sec-Fetch-Dest" to "document",
+                "Sec-Fetch-Mode" to "navigate",
+                "Sec-Fetch-Site" to "none",
+            ),
+            mapOf(
+                "User-Agent" to "Kitupp/1.0 (Android; e-kitap okuyucu)",
+                "Accept" to "*/*",
+            ),
+            mapOf(
+                "User-Agent" to "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0",
+                "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language" to "tr-TR,tr;q=0.8,en-US;q=0.5,en;q=0.3",
+            ),
+            mapOf(
+                "User-Agent" to "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            ),
+        )
+    }
+
+    private fun build(req: Request, i: Int): Request {
+        val b = req.newBuilder()
+        for ((k, v) in profiles[i]) b.header(k, v)
+        if (req.header("Referer") == null && req.url.encodedPath != "/") b.header("Referer", "https://turuz.com/")
+        return b.build()
+    }
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val req = chain.request()
+        val host = req.url.host
+        if (host != "turuz.com" && !host.endsWith(".turuz.com")) return chain.proceed(req)
+        val start = index
+        var last: Response? = null
+        for (k in profiles.indices) {
+            val i = (start + k) % profiles.size
+            last?.close()
+            val r = chain.proceed(build(req, i))
+            if (r.code != 403 && r.code != 503 && r.code != 429) {
+                index = i
+                return r
+            }
+            last = r
+        }
+        return last!!
     }
 }

@@ -73,7 +73,20 @@ object Turuz {
             .header("Accept-Language", "tr,az;q=0.9,en;q=0.5")
             .build()
         client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("Sunucu hatası: ${resp.code}")
+            if (!resp.isSuccessful) {
+                val body = try { resp.body?.string().orEmpty() } catch (_: Exception) { "" }
+                val title = Regex("<title[^>]*>(.*?)</title>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                    .find(body)?.groupValues?.get(1)?.trim()?.replace(Regex("\\s+"), " ")?.take(70).orEmpty()
+                val cf = resp.header("cf-mitigated")?.let { " cf:$it" }.orEmpty()
+                val ray = resp.header("cf-ray")?.substringAfter('-')?.let { " $it" }.orEmpty()
+                val country = when {
+                    body.contains("1009") -> " (ÜLKE ENGELİ)"
+                    body.contains("1020") -> " (WAF kuralı)"
+                    body.contains("challenge", true) || body.contains("Just a moment", true) -> " (bot doğrulaması)"
+                    else -> ""
+                }
+                throw IOException("Sunucu ${resp.code}$cf$ray$country «$title»")
+            }
             val html = resp.body?.string() ?: throw IOException("Boş yanıt")
             return Jsoup.parse(html, resp.request.url.toString())
         }
