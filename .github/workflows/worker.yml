@@ -1,0 +1,44 @@
+name: Cloudflare aktarıcı
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'worker/worker.js', 'worker/deploy.py', 'worker/deploy-trigger.txt', '.github/workflows/worker.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Token var mı
+        id: chk
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$T" ]; then
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "CLOUDFLARE_API_TOKEN henüz eklenmemiş; atlanıyor."
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Worker'ı yükle
+        if: steps.chk.outputs.ok == 'true'
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 worker/deploy.py
+
+      - name: Adresi repoya yaz
+        if: steps.chk.outputs.ok == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add worker/url.txt
+          git commit -m "Aktarıcı adresi güncellendi" || echo "değişiklik yok"
+          git push || true

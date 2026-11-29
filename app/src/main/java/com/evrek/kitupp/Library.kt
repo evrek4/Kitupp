@@ -23,7 +23,23 @@ class App : Application(), ImageLoaderFactory {
         super.onCreate()
         Library.init(this)
         Notes.init(this)
-        TuruzHeaders.workerUrl = Prefs.str(this, "worker_url")
+        TuruzHeaders.workerUrl = Prefs.str(this, "worker_url") ?: Prefs.str(this, "worker_default")
+        // Ortak aktarıcı adresi repodan okunur; kullanıcı kendi adresini girmediyse o kullanılır
+        val app = this
+        Thread {
+            try {
+                val req = okhttp3.Request.Builder()
+                    .url("https://raw.githubusercontent.com/evrek4/Kitupp/main/worker/url.txt").build()
+                Net.client.newCall(req).execute().use { r ->
+                    val u = r.body?.string()?.trim().orEmpty()
+                    if (r.isSuccessful && u.startsWith("https://") && u.endsWith(".workers.dev")) {
+                        Prefs.setStr(app, "worker_default", u)
+                        if (Prefs.str(app, "worker_url") == null) TuruzHeaders.workerUrl = u
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }.start()
     }
 
     // Kapak resimleri de aynı engel aşan bağlantıdan insin
