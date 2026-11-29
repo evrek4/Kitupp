@@ -39,22 +39,50 @@ object Net {
 
     private val resolvers: List<Dns> by lazy {
         listOf(
-            doh("https://cloudflare-dns.com/dns-query", "1.1.1.1", "1.0.0.1"),
-            doh("https://dns.google/dns-query", "8.8.8.8", "8.8.4.4"),
+            doh("https://1.1.1.1/dns-query", "1.1.1.1"),
+            doh("https://8.8.8.8/dns-query", "8.8.8.8"),
+            doh("https://cloudflare-dns.com/dns-query", "1.0.0.1"),
+            doh("https://dns.google/dns-query", "8.8.4.4"),
         )
     }
 
+    /** turuz.com Cloudflare arkasında; DNS tamamen engellenirse bu adresler kullanılır. */
+    private val turuzFallback = listOf("172.67.182.131", "104.21.51.161")
+
+    @Volatile var lastInfo: String = ""
+    @Volatile var tlsMode: String = "platform"
+
     val dns: Dns = object : Dns {
         override fun lookup(hostname: String): List<InetAddress> {
-            for (r in resolvers) {
+            val isTuruz = hostname == "turuz.com" || hostname.endsWith(".turuz.com")
+            for ((i, r) in resolvers.withIndex()) {
                 try {
                     val found = r.lookup(hostname)
-                    if (found.isNotEmpty()) return found
+                    // Engel sayfası adresleri (BTK) özel/tuhaf olabilir; Cloudflare dışı sonucu turuz için kabul etme
+                    val ok = if (isTuruz) found.filter { looksCloudflare(it) } else found
+                    if (ok.isNotEmpty()) {
+                        if (isTuruz) lastInfo = "DNS#${i + 1} ${ok.first().hostAddress}"
+                        return ok
+                    }
                 } catch (_: Exception) {
                 }
             }
+            if (isTuruz) {
+                lastInfo = "DNS yedek ${turuzFallback.first()}"
+                return turuzFallback.map { InetAddress.getByName(it) }
+            }
             return Dns.SYSTEM.lookup(hostname)
         }
+    }
+
+    private fun looksCloudflare(a: InetAddress): Boolean {
+        val b = a.address
+        if (b.size != 4) return false
+        val x = b[0].toInt() and 0xff
+        val y = b[1].toInt() and 0xff
+        return (x == 104 && y in 16..31) || (x == 172 && y in 64..71) || x == 188 && y == 114 ||
+            (x == 162 && y in 158..159) || (x == 173 && y == 245) || (x == 141 && y == 101) ||
+            (x == 108 && y == 162) || (x == 190 && y == 93) || (x == 197 && y == 234) || (x == 198 && y == 41)
     }
 
     val client: OkHttpClient by lazy {
@@ -75,6 +103,7 @@ object Net {
             // Motor (engine) soketi, şifreli veriyi bizim soketimizin akışından geçirir; bölme bunun sayesinde çalışır.
             Conscrypt.setUseEngineSocket(sf, true)
             b.socketFactory(SplitSocketFactory()).sslSocketFactory(sf, tm)
+            tlsMode = "bölmeli"
         } catch (_: Throwable) {
             // Olmazsa sadece DNS-over-HTTPS ile devam
         }
@@ -110,7 +139,10 @@ class SplitSocket : Socket() {
         wrapped ?: SplitOutputStream(super.getOutputStream(), this).also { wrapped = it }
 }
 
-/** İlk TLS el sıkışma paketini (ClientHello) birkaç TCP parçasına böler. */
+/**
+ * İlk TLS el sıkışma paketini (ClientHello) hem iki ayrı TLS kaydına hem de birkaç TCP parçasına böler.
+ * Sunucu bunu sorunsuz birleştirir; ama paketi tek parça arayan engelleme cihazı site adını göremez.
+ */
 class SplitOutputStream(private val base: OutputStream, private val socket: Socket) : OutputStream() {
     private var first = true
 
@@ -120,34 +152,55 @@ class SplitOutputStream(private val base: OutputStream, private val socket: Sock
     }
 
     override fun write(b: ByteArray, off: Int, len: Int) {
-        if (!first || len < 16 || b[off] != 0x16.toByte()) {
+        if (!first || len < 32 || b[off] != 0x16.toByte()) {
             first = false
             base.write(b, off, len)
             return
         }
         first = false
         try { socket.tcpNoDelay = true } catch (_: Exception) {}
-        val host = indexOf(b, off, len, "turuz".toByteArray())
-        val cuts = ArrayList<Int>()
-        cuts.add(1)
-        if (host > 2) cuts.add(host + 2) else cuts.add(len / 2)
+
+        val recLen = ((b[off + 3].toInt() and 0xff) shl 8) or (b[off + 4].toInt() and 0xff)
+        val data: ByteArray
+        var hostAt: Int
+        if (recLen == len - 5) {
+            // tek kayıt → iki kayda böl
+            val payload = b.copyOfRange(off + 5, off + len)
+            val h = indexOf(payload, "turuz".toByteArray())
+            val k = if (h > 0) h + 2 else payload.size / 2
+            val out = java.io.ByteArrayOutputStream(len + 5)
+            out.write(0x16); out.write(b[off + 1].toInt()); out.write(b[off + 2].toInt())
+            out.write(k shr 8); out.write(k and 0xff); out.write(payload, 0, k)
+            out.write(0x16); out.write(b[off + 1].toInt()); out.write(b[off + 2].toInt())
+            val r = payload.size - k
+            out.write(r shr 8); out.write(r and 0xff); out.write(payload, k, r)
+            data = out.toByteArray()
+            hostAt = indexOf(data, "turuz".toByteArray())
+        } else {
+            data = b.copyOfRange(off, off + len)
+            hostAt = indexOf(data, "turuz".toByteArray())
+        }
+
+        val cuts = sortedSetOf(1, 5 + 1)
+        if (hostAt > 0) { cuts.add(hostAt + 1); cuts.add(hostAt + 3) } else cuts.add(data.size / 2)
         var pos = 0
-        for (c in cuts.distinct().sorted()) {
-            if (c <= pos || c >= len) continue
-            base.write(b, off + pos, c - pos)
+        for (c in cuts) {
+            if (c <= pos || c >= data.size) continue
+            base.write(data, pos, c - pos)
             base.flush()
-            try { Thread.sleep(12) } catch (_: InterruptedException) {}
+            try { Thread.sleep(8) } catch (_: InterruptedException) {}
             pos = c
         }
-        base.write(b, off + pos, len - pos)
+        base.write(data, pos, data.size - pos)
+        base.flush()
     }
 
     override fun flush() = base.flush()
     override fun close() = base.close()
 
-    private fun indexOf(b: ByteArray, off: Int, len: Int, needle: ByteArray): Int {
-        outer@ for (i in 0..len - needle.size) {
-            for (j in needle.indices) if (b[off + i + j] != needle[j]) continue@outer
+    private fun indexOf(b: ByteArray, needle: ByteArray): Int {
+        outer@ for (i in 0..b.size - needle.size) {
+            for (j in needle.indices) if (b[i + j] != needle[j]) continue@outer
             return i
         }
         return -1
