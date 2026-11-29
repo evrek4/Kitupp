@@ -9,6 +9,7 @@
         android:layout_width="match_parent" android:layout_height="?attr/actionBarSize"
         android:background="#201A14"
         android:theme="@style/ThemeOverlay.Material3.Dark.ActionBar"
+        app:popupTheme="@style/ThemeOverlay.Material3.Dark"
         app:navigationIcon="@drawable/ic_back"
         app:titleTextAppearance="@style/TextAppearance.Material3.TitleSmall" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
