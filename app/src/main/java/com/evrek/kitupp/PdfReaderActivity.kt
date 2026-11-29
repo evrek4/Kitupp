@@ -17,6 +17,7 @@ import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
@@ -51,6 +52,13 @@ class PdfReaderActivity : AppCompatActivity() {
     private var uiVisible = true
     private val adapter = PageAdapter()
 
+    private val notesLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val d = r.data
+        if (r.resultCode == RESULT_OK && d != null && pageCount > 0) {
+            pager.setCurrentItem(d.getIntExtra("pos", 0).coerceIn(0, pageCount - 1), false)
+        }
+    }
+
     private val invert = ColorMatrixColorFilter(
         ColorMatrix(
             floatArrayOf(
@@ -84,6 +92,10 @@ class PdfReaderActivity : AppCompatActivity() {
         toolbar.setOnMenuItemClickListener {
             when (it.itemId) {
                 R.id.action_goto -> { askPage(); true }
+                R.id.action_star -> { addPageNote(); true }
+                R.id.action_notes -> {
+                    notesLauncher.launch(android.content.Intent(this, NotesActivity::class.java).putExtra("bookId", book.id)); true
+                }
                 R.id.action_night -> {
                     night = !night
                     Prefs.setBool(this, "pdf_night", night)
@@ -135,7 +147,8 @@ class PdfReaderActivity : AppCompatActivity() {
             pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
                 override fun onPageSelected(position: Int) = onPage(position)
             })
-            val start = book.position.coerceIn(0, pageCount - 1)
+            val jp = intent.getIntExtra("jumpPos", -1)
+            val start = (if (jp >= 0) jp else book.position).coerceIn(0, pageCount - 1)
             pager.setCurrentItem(start, false)
             onPage(start)
         }
@@ -166,6 +179,31 @@ class PdfReaderActivity : AppCompatActivity() {
             x > 0.75f && cur < pageCount - 1 -> pager.setCurrentItem(cur + 1, true)
             else -> toggleUi()
         }
+    }
+
+    private fun addPageNote() {
+        if (pageCount == 0) return
+        val page = pager.currentItem
+        val input = EditText(this).apply {
+            hint = "Notun veya sayfadan alıntı (boş bırakabilirsin)"
+            minLines = 3
+            gravity = android.view.Gravity.TOP
+        }
+        val box = FrameLayout(this).apply {
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("⭐ Sayfa ${page + 1} için not")
+            .setView(box)
+            .setPositiveButton("Kaydet") { _, _ ->
+                val t = input.text.toString().trim().ifEmpty { "Sayfa ${page + 1} işaretlendi" }
+                Notes.add(Note(bookId = book.id, bookTitle = book.title, text = t, position = page, format = "pdf"))
+                toast("⭐ Notlara eklendi")
+            }
+            .setNegativeButton("Vazgeç", null)
+            .show()
     }
 
     private fun askPage() {

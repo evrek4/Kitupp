@@ -21,7 +21,13 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         nav = findViewById(R.id.bottomNav)
         nav.setOnItemSelectedListener { item ->
-            show(if (item.itemId == R.id.nav_turuz) "turuz" else "library")
+            show(
+                when (item.itemId) {
+                    R.id.nav_turuz -> "turuz"
+                    R.id.nav_notes -> "notes"
+                    else -> "library"
+                }
+            )
             true
         }
         if (savedInstanceState == null) {
@@ -42,11 +48,15 @@ class MainActivity : AppCompatActivity() {
     private fun show(tag: String) {
         val fm = supportFragmentManager
         val tx = fm.beginTransaction()
-        for (t in listOf("library", "turuz")) {
+        for (t in listOf("library", "turuz", "notes")) {
             val f = fm.findFragmentByTag(t)
             if (t == tag) {
                 if (f == null) {
-                    val nf: Fragment = if (t == "turuz") TuruzFragment() else LibraryFragment()
+                    val nf: Fragment = when (t) {
+                        "turuz" -> TuruzFragment()
+                        "notes" -> NotesFragment.newInstance(null)
+                        else -> LibraryFragment()
+                    }
                     tx.add(R.id.container, nf, t)
                 } else tx.show(f)
             } else if (f != null) tx.hide(f)

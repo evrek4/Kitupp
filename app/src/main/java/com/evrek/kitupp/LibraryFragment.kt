@@ -167,9 +167,24 @@ class LibraryFragment : Fragment() {
         }
     }
 
+    private fun bookOptions(book: Book) {
+        val n = Notes.count(book.id)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(book.title)
+            .setItems(arrayOf("Oku", "Notlar ($n)", "Kitaplıktan kaldır")) { _, which ->
+                when (which) {
+                    0 -> requireContext().openBook(book)
+                    1 -> startActivity(Intent(requireContext(), NotesActivity::class.java).putExtra("bookId", book.id))
+                    2 -> confirmRemove(book)
+                }
+            }.show()
+    }
+
     private fun confirmRemove(book: Book) {
-        val msg = if (book.isLocalCopy) "Kitap ve indirilen dosya silinsin mi?"
-        else "Kitap listeden kaldırılsın mı? (Telefondaki dosya silinmez)"
+        val notes = Notes.count(book.id)
+        val extra = if (notes > 0) "\n\nBu kitabın $notes notu da silinecek." else ""
+        val msg = (if (book.isLocalCopy) "Kitap ve indirilen dosya silinsin mi?"
+        else "Kitap listeden kaldırılsın mı? (Telefondaki dosya silinmez)") + extra
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(book.title)
             .setMessage(msg)
@@ -221,7 +236,7 @@ class LibraryFragment : Fragment() {
                 }
             }
             h.itemView.setOnClickListener { it.context.openBook(b) }
-            h.itemView.setOnLongClickListener { confirmRemove(b); true }
+            h.itemView.setOnLongClickListener { bookOptions(b); true }
         }
     }
 }

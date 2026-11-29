@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical">
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent" android:layout_height="?attr/actionBarSize"
+        app:title="Notlarım"
+        app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/list"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:clipToPadding="false" android:paddingBottom="24dp" />
+        <LinearLayout android:id="@+id/empty"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:gravity="center" android:orientation="vertical" android:padding="32dp"
+            android:visibility="gone">
+            <ImageView android:layout_width="64dp" android:layout_height="64dp"
+                android:src="@drawable/ic_star" android:alpha="0.35" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" android:gravity="center"
+                android:text="Henüz not yok"
+                android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" android:gravity="center" android:alpha="0.7"
+                android:text="Okurken bir metni seç ve ⭐ Nota ekle'ye bas. PDF'lerde üstteki yıldızla o sayfaya not ekleyebilirsin." />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

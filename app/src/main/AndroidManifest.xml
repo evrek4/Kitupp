@@ -45,5 +45,8 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false"
             android:theme="@style/Theme.Kitupp.Reader" />
+        <activity
+            android:name=".NotesActivity"
+            android:exported="false" />
     </application>
 </manifest>

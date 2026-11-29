@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-    <item android:id="@+id/action_goto" android:icon="@drawable/ic_page" android:title="Sayfaya git"
+    <item android:id="@+id/action_star" android:icon="@drawable/ic_star" android:title="Bu sayfaya not ekle"
+        app:showAsAction="always" />
+    <item android:id="@+id/action_notes" android:icon="@drawable/ic_notes" android:title="Bu kitabın notları"
         app:showAsAction="always" />
     <item android:id="@+id/action_night" android:icon="@drawable/ic_night" android:title="Gece modu"
         app:showAsAction="always" />
+    <item android:id="@+id/action_goto" android:icon="@drawable/ic_page" android:title="Sayfaya git"
+        app:showAsAction="ifRoom" />
     <item android:id="@+id/action_orientation" android:icon="@drawable/ic_swap" android:title="Kaydırma yönü"
-        app:showAsAction="always" />
+        app:showAsAction="ifRoom" />
 </menu>

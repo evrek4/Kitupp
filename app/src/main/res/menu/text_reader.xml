@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/action_star" android:icon="@drawable/ic_star" android:title="Seçili metni nota ekle"
+        app:showAsAction="always" />
+    <item android:id="@+id/action_notes" android:icon="@drawable/ic_notes" android:title="Bu kitabın notları"
+        app:showAsAction="always" />
     <item android:id="@+id/action_toc" android:icon="@drawable/ic_toc" android:title="İçindekiler"
         app:showAsAction="always" />
     <item android:id="@+id/action_size" android:icon="@drawable/ic_text_size" android:title="Yazı boyutu"
-        app:showAsAction="always" />
+        app:showAsAction="ifRoom" />
     <item android:id="@+id/action_theme" android:icon="@drawable/ic_palette" android:title="Tema"
-        app:showAsAction="always" />
+        app:showAsAction="ifRoom" />
 </menu>

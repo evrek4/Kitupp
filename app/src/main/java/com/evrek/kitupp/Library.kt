@@ -22,6 +22,7 @@ class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         Library.init(this)
+        Notes.init(this)
         TuruzHeaders.workerUrl = Prefs.str(this, "worker_url")
     }
 
@@ -136,6 +137,7 @@ object Library {
         if (book.isLocalCopy && book.uri.startsWith(ctx.filesDir.absolutePath)) File(book.uri).delete()
         book.cover?.let { File(it).delete() }
         File(ctx.cacheDir, "epub/${book.id}").deleteRecursively()
+        Notes.removeBook(book.id)
         if (!book.isLocalCopy) {
             try {
                 ctx.contentResolver.releasePersistableUriPermission(

@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.view.ActionMode
+import android.view.Menu
 import android.view.View
 import android.view.WindowManager
 import android.webkit.WebResourceRequest
@@ -12,6 +14,7 @@ import android.webkit.WebViewClient
 import android.widget.ImageButton
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.appbar.MaterialToolbar
@@ -26,6 +29,10 @@ import java.nio.charset.CodingErrorAction
 /** EPUB ve TXT okuyucu */
 class TextReaderActivity : AppCompatActivity() {
 
+    companion object {
+        private const val STAR_ID = 0x5717
+    }
+
     private lateinit var book: Book
     private lateinit var web: WebView
     private lateinit var chapterText: TextView
@@ -35,6 +42,11 @@ class TextReaderActivity : AppCompatActivity() {
     private var toc: List<Pair<String, Int>> = emptyList()
     private var chapter = 0
     private var pendingScroll = 0f
+
+    private val notesLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val d = r.data
+        if (r.resultCode == RESULT_OK && d != null) go(d.getIntExtra("pos", chapter), d.getFloatExtra("scroll", 0f))
+    }
 
     private val count: Int get() = if (book.format == "epub") epubChapters.size else txtParts.size
 
@@ -59,6 +71,10 @@ class TextReaderActivity : AppCompatActivity() {
         toolbar.inflateMenu(R.menu.text_reader)
         toolbar.setOnMenuItemClickListener {
             when (it.itemId) {
+                R.id.action_star -> { saveSelection(); true }
+                R.id.action_notes -> {
+                    notesLauncher.launch(android.content.Intent(this, NotesActivity::class.java).putExtra("bookId", book.id)); true
+                }
                 R.id.action_toc -> { showToc(); true }
                 R.id.action_size -> { chooseSize(); true }
                 R.id.action_theme -> { chooseTheme(); true }
@@ -126,7 +142,9 @@ class TextReaderActivity : AppCompatActivity() {
                 finish()
                 return@launch
             }
-            go(book.position.coerceIn(0, count - 1), book.scroll)
+            val jp = intent.getIntExtra("jumpPos", -1)
+            if (jp >= 0) go(jp.coerceIn(0, count - 1), intent.getFloatExtra("jumpScroll", 0f))
+            else go(book.position.coerceIn(0, count - 1), book.scroll)
         }
     }
 
@@ -198,11 +216,23 @@ class TextReaderActivity : AppCompatActivity() {
             "a{color:#C0743E !important;}img,svg,video{max-width:100% !important;height:auto !important;}" +
             ".kt-txt{white-space:pre-wrap;}"
         val scroll = if (restore) pendingScroll else -1f
+        val marks = org.json.JSONArray(
+            if (restore) Notes.forBook(book.id).filter { it.position == chapter }
+                .map { it.text.take(40).trim() }.filter { it.length >= 3 } else emptyList()
+        ).toString()
         val js = """
             (function(){
               var s=document.getElementById('kt-style');
               if(!s){s=document.createElement('style');s.id='kt-style';(document.head||document.documentElement).appendChild(s);}
               s.textContent=${org.json.JSONObject.quote(css)};
+              var hs=$marks;
+              if(hs.length&&!window.ktHl){window.ktHl=1;hs.forEach(function(t){
+                var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null),n;
+                while((n=w.nextNode())){var i=n.nodeValue.indexOf(t);if(i>=0){
+                  var r=document.createRange();r.setStart(n,i);r.setEnd(n,Math.min(n.nodeValue.length,i+t.length));
+                  var m=document.createElement('mark');m.style.background='rgba(255,193,7,.45)';m.style.color='inherit';
+                  try{r.surroundContents(m);}catch(e){}break;}}
+              });}
               var f=$scroll;
               if(f>0){setTimeout(function(){var h=document.documentElement.scrollHeight-window.innerHeight;window.scrollTo(0,f*h);},60);}
             })();
@@ -234,6 +264,40 @@ class TextReaderActivity : AppCompatActivity() {
     override fun onDestroy() {
         if (::web.isInitialized) web.destroy()
         super.onDestroy()
+    }
+
+    /** Metin seçilince açılan menüye "⭐ Nota ekle" ekle */
+    override fun onActionModeStarted(mode: ActionMode) {
+        super.onActionModeStarted(mode)
+        if (!::web.isInitialized) return
+        val menu = mode.menu
+        if (menu.findItem(STAR_ID) == null) {
+            menu.add(Menu.NONE, STAR_ID, 0, "⭐ Nota ekle").setOnMenuItemClickListener {
+                saveSelection { mode.finish() }
+                true
+            }
+            try { mode.invalidate() } catch (_: Exception) {}
+        }
+    }
+
+    private fun saveSelection(after: (() -> Unit)? = null) {
+        val js = "(function(){var s=window.getSelection();var t=s?s.toString():'';" +
+            "if(t&&s.rangeCount){try{var m=document.createElement('mark');m.style.background='rgba(255,193,7,.45)';m.style.color='inherit';" +
+            "s.getRangeAt(0).surroundContents(m);}catch(e){}}return t;})()"
+        web.evaluateJavascript(js) { raw ->
+            val text = try {
+                org.json.JSONArray("[$raw]").optString(0)
+            } catch (_: Exception) {
+                ""
+            }.replace(Regex("\\s+"), " ").trim()
+            if (text.isEmpty() || text == "null") {
+                toast("Önce bir metin seç (basılı tut ve sürükle)")
+            } else {
+                Notes.add(Note(bookId = book.id, bookTitle = book.title, text = text, position = chapter, scroll = currentScroll(), format = book.format))
+                toast("⭐ Notlara eklendi")
+            }
+            after?.invoke()
+        }
     }
 
     private fun showToc() {

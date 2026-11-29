@@ -2,4 +2,5 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/nav_library" android:icon="@drawable/ic_book" android:title="Kitaplığım" />
     <item android:id="@+id/nav_turuz" android:icon="@drawable/ic_explore" android:title="Turuz" />
+    <item android:id="@+id/nav_notes" android:icon="@drawable/ic_star" android:title="Notlar" />
 </menu>
