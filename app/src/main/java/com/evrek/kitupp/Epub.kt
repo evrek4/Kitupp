@@ -107,6 +107,58 @@ object Epub {
         return EpubBook(title, author, chapters, cover, toc)
     }
 
+    /**
+     * Bütün parçaları tek bir kesintisiz HTML sayfasında birleştirir. Her parça
+     * <section class="kt-ch" id="kt-ch-N"> içine konur; iç bağlantılar ve id'ler buna göre yeniden yazılır.
+     */
+    fun combined(ctx: Context, book: Book, e: EpubBook): File {
+        val dir = File(ctx.cacheDir, "epub/${book.id}")
+        val out = File(dir, "kitupp_tek_v1.html")
+        if (out.exists() && out.length() > 0) return out
+        val index = HashMap<String, Int>()
+        e.chapters.forEachIndexed { i, f -> index[f.canonicalPath] = i }
+        val styleLinks = LinkedHashSet<String>()
+        val inlineStyles = LinkedHashSet<String>()
+        val body = StringBuilder()
+        for ((i, f) in e.chapters.withIndex()) {
+            val doc = try { Jsoup.parse(f, "UTF-8", Uri.fromFile(f).toString()) } catch (_: Exception) { continue }
+            doc.select("link[href]").forEach { l ->
+                if (l.attr("rel").contains("stylesheet", true)) styleLinks.add(l.absUrl("href"))
+            }
+            doc.select("style").forEach { st -> inlineStyles.add(st.data()) }
+            val b = doc.body()
+            b.select("script").remove()
+            b.select("[id]").forEach { el -> el.attr("id", "c$i-" + el.id()) }
+            b.select("a[name]").forEach { el -> el.attr("name", "c$i-" + el.attr("name")) }
+            b.select("img[src]").forEach { el -> el.attr("src", el.absUrl("src")) }
+            b.select("image").forEach { el ->
+                val key = if (el.hasAttr("xlink:href")) "xlink:href" else "href"
+                val h = el.attr(key)
+                if (h.isNotEmpty()) {
+                    try { el.attr(key, java.net.URI(Uri.fromFile(f).toString()).resolve(h).toString()) } catch (_: Exception) {}
+                }
+            }
+            b.select("a[href]").forEach { a ->
+                val h = a.attr("href")
+                if (h.contains("://") || h.startsWith("mailto:")) return@forEach
+                val path = Uri.decode(h.substringBefore('#'))
+                val frag = Uri.decode(h.substringAfter('#', ""))
+                val target = if (path.isEmpty()) i else index[File(f.parentFile, path).canonicalPath] ?: -1
+                if (target >= 0) a.attr("href", if (frag.isEmpty()) "#kt-ch-$target" else "#c$target-$frag")
+            }
+            body.append("<section class=\"kt-ch\" id=\"kt-ch-").append(i).append("\" data-ch=\"").append(i).append("\">")
+                .append(b.html()).append("</section>\n")
+        }
+        val html = StringBuilder()
+        html.append("<!DOCTYPE html><html><head><meta charset=\"utf-8\">")
+        html.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
+        for (l in styleLinks) html.append("<link rel=\"stylesheet\" href=\"").append(l.replace("\"", "%22")).append("\">")
+        for (st in inlineStyles) html.append("<style>").append(st).append("</style>")
+        html.append("</head><body>").append(body).append("</body></html>")
+        out.writeText(html.toString())
+        return out
+    }
+
     private fun xml(f: File): Document = Jsoup.parse(f.readText(), "", Parser.xmlParser())
 
     private fun unzip(input: InputStream, dir: File) {

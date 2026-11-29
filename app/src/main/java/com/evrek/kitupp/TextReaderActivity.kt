@@ -1,13 +1,16 @@
 package com.evrek.kitupp
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.ActionMode
+import android.view.KeyEvent
 import android.view.Menu
 import android.view.View
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -22,11 +25,16 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 
-/** EPUB ve TXT okuyucu */
+/**
+ * EPUB ve TXT okuyucu. Kitap baştan sona tek, kesintisiz bir sayfa olarak gösterilir.
+ * Konum "bölüm parçası + parçanın yüzde kaçı" olarak saklanır; yazı boyutu değişse de doğru yere döner.
+ */
 class TextReaderActivity : AppCompatActivity() {
 
     companion object {
@@ -35,20 +43,22 @@ class TextReaderActivity : AppCompatActivity() {
 
     private lateinit var book: Book
     private lateinit var web: WebView
-    private lateinit var chapterText: TextView
+    private lateinit var progressText: TextView
 
-    private var epubChapters: List<File> = emptyList()
-    private var txtParts: List<String> = emptyList()
     private var toc: List<Pair<String, Int>> = emptyList()
-    private var chapter = 0
-    private var pendingScroll = 0f
+    private var sections = 1
+    private var curSection = 0
+    private var curFrac = 0f
+    private var overall = 0f
+    private var loaded = false
+    private var lastSave = 0L
+    private var startTarget: Pair<Int, Float> = 0 to 0f
+    private var loadedPath: String? = null
 
     private val notesLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val d = r.data
-        if (r.resultCode == RESULT_OK && d != null) go(d.getIntExtra("pos", chapter), d.getFloatExtra("scroll", 0f))
+        if (r.resultCode == RESULT_OK && d != null) goTo(d.getIntExtra("pos", 0), d.getFloatExtra("scroll", 0f))
     }
-
-    private val count: Int get() = if (book.format == "epub") epubChapters.size else txtParts.size
 
     private val themes = listOf(
         Triple("Açık", "#FFFFFF", "#1E1E1E"),
@@ -73,7 +83,7 @@ class TextReaderActivity : AppCompatActivity() {
             when (it.itemId) {
                 R.id.action_star -> { saveSelection(); true }
                 R.id.action_notes -> {
-                    notesLauncher.launch(android.content.Intent(this, NotesActivity::class.java).putExtra("bookId", book.id)); true
+                    notesLauncher.launch(Intent(this, NotesActivity::class.java).putExtra("bookId", book.id)); true
                 }
                 R.id.action_toc -> { showToc(); true }
                 R.id.action_size -> { chooseSize(); true }
@@ -81,9 +91,16 @@ class TextReaderActivity : AppCompatActivity() {
                 else -> false
             }
         }
-        chapterText = findViewById(R.id.chapterText)
-        findViewById<ImageButton>(R.id.prev).setOnClickListener { go(chapter - 1, 0f) }
-        findViewById<ImageButton>(R.id.next).setOnClickListener { go(chapter + 1, 0f) }
+        progressText = findViewById(R.id.chapterText)
+        progressText.setOnClickListener { showToc() }
+        findViewById<ImageButton>(R.id.prev).apply {
+            contentDescription = "Önceki sayfa"
+            setOnClickListener { page(-1) }
+        }
+        findViewById<ImageButton>(R.id.next).apply {
+            contentDescription = "Sonraki sayfa"
+            setOnClickListener { page(1) }
+        }
 
         web = findViewById(R.id.web)
         web.settings.apply {
@@ -95,107 +112,84 @@ class TextReaderActivity : AppCompatActivity() {
             defaultTextEncodingName = "utf-8"
         }
         web.setBackgroundColor(Color.parseColor(themes[themeIndex()].second))
-        web.addJavascriptInterface(NoteBridge(), "KT")
+        web.addJavascriptInterface(Bridge(), "KT")
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
-                applyStyle(restore = true)
+                applyStyle()
+                web.evaluateJavascript(Footnotes.JS, null)
+                highlightNotes()
+                val (s, f) = startTarget
+                web.evaluateJavascript("ktGoStable($s,$f)", null)
+                loaded = true
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
-                if (url.scheme == "file") {
-                    val path = url.path ?: return true
-                    val target = File(path).canonicalPath
-                    val i = epubChapters.indexOfFirst { it.canonicalPath == target }
-                    if (i >= 0) {
-                        if (i != chapter) { saveScroll(); chapter = i; pendingScroll = 0f; updateBar() }
-                        return false
-                    }
-                    return true
-                }
-                // dış bağlantılar tarayıcıda açılsın
+                // aynı sayfa içindeki bağlantılar (içindekiler vb.) çalışsın, başka dosyalara gitmesin
+                if (url.scheme == "file") return url.path != loadedPath
                 try {
-                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url))
+                    startActivity(Intent(Intent.ACTION_VIEW, url))
                 } catch (_: Exception) {
                 }
                 return true
             }
         }
 
+        val jp = intent.getIntExtra("jumpPos", -1)
+        startTarget = if (jp >= 0) jp to intent.getFloatExtra("jumpScroll", 0f) else book.position to book.scroll
+        curSection = startTarget.first
+        curFrac = startTarget.second
+
         lifecycleScope.launch {
-            val ok = withContext(Dispatchers.IO) {
+            val file = withContext(Dispatchers.IO) {
                 try {
                     if (book.format == "epub") {
                         val e = Epub.open(this@TextReaderActivity, book)
-                        epubChapters = e.chapters
                         toc = e.toc
+                        sections = e.chapters.size.coerceAtLeast(1)
+                        Epub.combined(this@TextReaderActivity, book, e)
                     } else {
-                        txtParts = loadTxt()
+                        sections = 1
+                        buildTxt()
                     }
-                    true
                 } catch (e: Exception) {
-                    false
+                    null
                 }
             }
             findViewById<ProgressBar>(R.id.loading).visibility = View.GONE
-            if (!ok || count == 0) {
+            if (file == null) {
                 toast("Kitap açılamadı. Dosya taşınmış veya bozuk olabilir.")
                 finish()
                 return@launch
             }
-            val jp = intent.getIntExtra("jumpPos", -1)
-            if (jp >= 0) go(jp.coerceIn(0, count - 1), intent.getFloatExtra("jumpScroll", 0f))
-            else go(book.position.coerceIn(0, count - 1), book.scroll)
+            if (book.format == "txt" && startTarget.first > 0) startTarget = 0 to 0f
+            startTarget = startTarget.first.coerceIn(0, sections - 1) to startTarget.second
+            updateBar()
+            val u = Uri.fromFile(file)
+            loadedPath = u.path
+            web.loadUrl(u.toString())
         }
     }
 
-    /** Sayfadaki betik dipnot metnini buradan ister. */
-    inner class NoteBridge {
-        @android.webkit.JavascriptInterface
-        fun find(kind: String, key: String, req: Int) {
-            val res = try {
-                if (book.format == "epub") {
-                    val cur = epubChapters.getOrNull(chapter)
-                    if (kind == "href" && cur != null) Footnotes.byHref(cur, key)
-                    else Footnotes.byNumberEpub(epubChapters, chapter, key)
-                } else Footnotes.byNumberText(txtFull, key)
-            } catch (_: Throwable) {
-                null
-            }
-            val json = org.json.JSONObject().apply {
-                put("h", res?.first ?: ""); put("t", res?.second ?: "")
-            }.toString()
-            runOnUiThread {
-                if (res == null) toast("Bu işaretin açıklaması bulunamadı")
-                if (::web.isInitialized) web.evaluateJavascript("window.ktNote($req,$json)", null)
-            }
-        }
-    }
+    // ---------- içerik ----------
 
-    @Volatile private var txtFull: String = ""
-
-    private fun loadTxt(): List<String> {
-        val bytes = openBookStream(book)?.use { it.readBytes() } ?: return emptyList()
+    private fun buildTxt(): File {
+        val dir = File(cacheDir, "txt").apply { mkdirs() }
+        val out = File(dir, book.id + "_v1.html")
+        if (out.exists() && out.length() > 0) return out
+        val bytes = openBookStream(book)?.use { it.readBytes() } ?: throw java.io.IOException("okunamadı")
         val text = decode(bytes)
-        txtFull = text
-        // Büyük dosyaları paragraf sınırında yaklaşık 60 bin karakterlik parçalara böl
-        val parts = ArrayList<String>()
-        var start = 0
-        val size = 60_000
-        while (start < text.length) {
-            var end = (start + size).coerceAtMost(text.length)
-            if (end < text.length) {
-                val nl = text.lastIndexOf('\n', end)
-                if (nl > start + size / 2) end = nl + 1
-            }
-            parts.add(text.substring(start, end))
-            start = end
-        }
-        return parts
+        val esc = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        out.writeText(
+            "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
+                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head><body>" +
+                "<section class=\"kt-ch\" id=\"kt-ch-0\" data-ch=\"0\"><div class=\"kt-txt\">$esc</div></section>" +
+                "</body></html>"
+        )
+        return out
     }
 
     private fun decode(bytes: ByteArray): String {
-        // Önce UTF-8 dene; olmazsa Türkçe Windows kodlaması
         return try {
             Charsets.UTF_8.newDecoder()
                 .onMalformedInput(CodingErrorAction.REPORT)
@@ -206,95 +200,102 @@ class TextReaderActivity : AppCompatActivity() {
         }.removePrefix("﻿")
     }
 
-    private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    // ---------- sayfa içi köprü ----------
 
-    private fun go(index: Int, scroll: Float) {
-        if (index < 0 || index >= count) return
-        if (index != chapter) saveScroll()
-        chapter = index
-        pendingScroll = scroll
-        if (book.format == "epub") {
-            web.loadUrl(Uri.fromFile(epubChapters[index]).toString())
-        } else {
-            val html = "<html><head><meta name='viewport' content='width=device-width, initial-scale=1'>" +
-                "</head><body><div class='kt-txt'>${escape(txtParts[index])}</div></body></html>"
-            web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+    inner class Bridge {
+        @JavascriptInterface
+        fun pos(section: Int, frac: Float, all: Float) {
+            runOnUiThread {
+                curSection = section
+                curFrac = frac
+                overall = all
+                updateBar()
+                val now = System.currentTimeMillis()
+                if (now - lastSave > 3000) { lastSave = now; save() }
+            }
         }
-        updateBar()
-        save(scroll)
+
+        @JavascriptInterface
+        fun toast(msg: String) {
+            runOnUiThread { this@TextReaderActivity.toast(msg) }
+        }
     }
 
     private fun updateBar() {
-        chapterText.text = if (book.format == "epub") "Bölüm ${chapter + 1} / $count" else "Kısım ${chapter + 1} / $count"
-        findViewById<ImageButton>(R.id.prev).alpha = if (chapter > 0) 1f else 0.3f
-        findViewById<ImageButton>(R.id.next).alpha = if (chapter < count - 1) 1f else 0.3f
+        val pct = (overall * 100).toInt()
+        val label = toc.lastOrNull { it.second <= curSection }?.first
+        progressText.text = if (label != null) "%$pct · ${label.take(28)}" else "%$pct"
     }
+
+    private fun save() {
+        if (!loaded) return
+        book.position = curSection
+        book.scroll = curFrac
+        book.total = sections
+        book.lastOpened = System.currentTimeMillis()
+        Library.update(book)
+    }
+
+    private fun goTo(section: Int, frac: Float) {
+        val s = section.coerceIn(0, sections - 1)
+        web.evaluateJavascript("ktGoStable($s,$frac)", null)
+    }
+
+    private fun page(dir: Int) {
+        web.evaluateJavascript("window.scrollBy({top:${dir}*(window.innerHeight*0.9),behavior:'smooth'})", null)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (loaded && Prefs.bool(this, "volume_paging", true)) {
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) { page(1); return true }
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) { page(-1); return true }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    // ---------- görünüm ----------
 
     private fun themeIndex() = Prefs.int(this, "text_theme", 1).coerceIn(0, themes.size - 1)
     private fun fontSize() = Prefs.int(this, "text_size", 110)
 
-    private fun applyStyle(restore: Boolean) {
+    private fun applyStyle() {
         val (_, bg, fg) = themes[themeIndex()]
         web.setBackgroundColor(Color.parseColor(bg))
         val css = "html,body{background:$bg !important;color:$fg !important;}" +
             "body{font-size:${fontSize()}% !important;line-height:1.65 !important;padding:12px 18px 40px !important;" +
             "margin:0 !important;word-wrap:break-word;font-family:Georgia,'Noto Serif',serif;}" +
-            "p,div,span,li,td,h1,h2,h3,h4,h5,h6{color:$fg !important;background:transparent !important;}" +
+            "p,div,span,li,td,h1,h2,h3,h4,h5,h6,section{color:$fg !important;background:transparent !important;}" +
             "a{color:#C0743E !important;}img,svg,video{max-width:100% !important;height:auto !important;}" +
             ".kt-txt{white-space:pre-wrap;}" + Footnotes.css(bg, fg)
-        val scroll = if (restore) pendingScroll else -1f
-        val marks = org.json.JSONArray(
-            if (restore) Notes.forBook(book.id).filter { it.position == chapter }
-                .map { it.text.take(40).trim() }.filter { it.length >= 3 } else emptyList()
-        ).toString()
-        val js = """
-            (function(){
-              var s=document.getElementById('kt-style');
-              if(!s){s=document.createElement('style');s.id='kt-style';(document.head||document.documentElement).appendChild(s);}
-              s.textContent=${org.json.JSONObject.quote(css)};
-              var hs=$marks;
-              if(hs.length&&!window.ktHl){window.ktHl=1;hs.forEach(function(t){
-                var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null),n;
-                while((n=w.nextNode())){var i=n.nodeValue.indexOf(t);if(i>=0){
-                  var r=document.createRange();r.setStart(n,i);r.setEnd(n,Math.min(n.nodeValue.length,i+t.length));
-                  var m=document.createElement('mark');m.style.background='rgba(255,193,7,.45)';m.style.color='inherit';
-                  try{r.surroundContents(m);}catch(e){}break;}}
-              });}
-              var f=$scroll;
-              if(f>0){setTimeout(function(){var h=document.documentElement.scrollHeight-window.innerHeight;window.scrollTo(0,f*h);},60);}
-            })();
-        """.trimIndent()
+        val js = "(function(){var s=document.getElementById('kt-style');" +
+            "if(!s){s=document.createElement('style');s.id='kt-style';(document.head||document.documentElement).appendChild(s);}" +
+            "s.textContent=" + JSONObject.quote(css) + ";})()"
         web.evaluateJavascript(js, null)
-        web.evaluateJavascript(Footnotes.JS, null)
-        if (restore) pendingScroll = 0f
     }
 
-    private fun currentScroll(): Float {
-        val content = web.contentHeight * resources.displayMetrics.density - web.height
-        return if (content <= 0) 0f else (web.scrollY / content).coerceIn(0f, 1f)
+    /** Stil değişince okunan yer kaymasın */
+    private fun restyleKeepingPlace() {
+        val s = curSection
+        val f = curFrac
+        applyStyle()
+        web.postDelayed({ goTo(s, f) }, 120)
     }
 
-    private fun saveScroll() = save(currentScroll())
-
-    private fun save(scroll: Float) {
-        book.position = chapter
-        book.scroll = scroll
-        book.total = count
-        book.lastOpened = System.currentTimeMillis()
-        Library.update(book)
+    private fun highlightNotes() {
+        val marks = JSONArray(
+            Notes.forBook(book.id).map { it.text.take(40).trim() }.filter { it.length >= 3 }
+        ).toString()
+        val js = "(function(){var hs=$marks;hs.forEach(function(t){" +
+            "var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null),n;" +
+            "while((n=w.nextNode())){var i=n.nodeValue.indexOf(t);if(i>=0){" +
+            "var r=document.createRange();r.setStart(n,i);r.setEnd(n,Math.min(n.nodeValue.length,i+t.length));" +
+            "var m=document.createElement('mark');m.style.background='rgba(255,193,7,.45)';m.style.color='inherit';" +
+            "try{r.surroundContents(m);}catch(e){}break;}}});})()"
+        web.evaluateJavascript(js, null)
     }
 
-    override fun onPause() {
-        super.onPause()
-        if (::web.isInitialized && count > 0) saveScroll()
-    }
+    // ---------- notlar ----------
 
-    override fun onDestroy() {
-        if (::web.isInitialized) web.destroy()
-        super.onDestroy()
-    }
-
-    /** Metin seçilince açılan menüye "⭐ Nota ekle" ekle */
     override fun onActionModeStarted(mode: ActionMode) {
         super.onActionModeStarted(mode)
         if (!::web.isInitialized) return
@@ -309,32 +310,61 @@ class TextReaderActivity : AppCompatActivity() {
     }
 
     private fun saveSelection(after: (() -> Unit)? = null) {
-        val js = "(function(){var s=window.getSelection();var t=s?s.toString():'';" +
-            "if(t&&s.rangeCount){try{var m=document.createElement('mark');m.style.background='rgba(255,193,7,.45)';m.style.color='inherit';" +
-            "s.getRangeAt(0).surroundContents(m);}catch(e){}}return t;})()"
+        val js = "(function(){var s=window.getSelection();var t=s?s.toString():'';var i=0,f=0;" +
+            "if(t&&s.rangeCount){var rg=s.getRangeAt(0);var n=rg.startContainer;var el=n.nodeType==1?n:n.parentNode;" +
+            "var sec=el&&el.closest?el.closest('section.kt-ch'):null;" +
+            "if(sec){i=parseInt(sec.getAttribute('data-ch'))||0;var rr=rg.getBoundingClientRect(),sr=sec.getBoundingClientRect();" +
+            "f=sr.height>0?Math.max(0,Math.min(1,(rr.top-sr.top)/sr.height)):0;}" +
+            "try{var m=document.createElement('mark');m.style.background='rgba(255,193,7,.45)';m.style.color='inherit';rg.surroundContents(m);}catch(e){}}" +
+            "return JSON.stringify({t:t,i:i,f:f});})()"
         web.evaluateJavascript(js) { raw ->
-            val text = try {
-                org.json.JSONArray("[$raw]").optString(0)
+            val o = try {
+                JSONObject(JSONArray("[$raw]").getString(0))
             } catch (_: Exception) {
-                ""
-            }.replace(Regex("\\s+"), " ").trim()
-            if (text.isEmpty() || text == "null") {
+                null
+            }
+            val text = o?.optString("t").orEmpty().replace(Regex("\\s+"), " ").trim()
+            if (o == null || text.isEmpty()) {
                 toast("Önce bir metin seç (basılı tut ve sürükle)")
             } else {
-                Notes.add(Note(bookId = book.id, bookTitle = book.title, text = text, position = chapter, scroll = currentScroll(), format = book.format))
+                Notes.add(
+                    Note(
+                        bookId = book.id, bookTitle = book.title, text = text,
+                        position = o.optInt("i"), scroll = o.optDouble("f", 0.0).toFloat(), format = book.format,
+                    )
+                )
                 toast("⭐ Notlara eklendi")
             }
             after?.invoke()
         }
     }
 
+    // ---------- yaşam döngüsü ----------
+
+    override fun onPause() {
+        super.onPause()
+        if (::web.isInitialized) save()
+    }
+
+    override fun onDestroy() {
+        if (::web.isInitialized) web.destroy()
+        super.onDestroy()
+    }
+
+    // ---------- menüler ----------
+
     private fun showToc() {
-        if (count == 0) return
-        val entries: List<Pair<String, Int>> = if (toc.isNotEmpty()) toc
-        else (0 until count).map { (if (book.format == "epub") "Bölüm ${it + 1}" else "Kısım ${it + 1}") to it }
+        if (!loaded) return
+        val entries: List<Pair<String, Int>> = toc.ifEmpty {
+            if (sections <= 1) emptyList() else (0 until sections).map { "Kısım ${it + 1}" to it }
+        }
+        val items = (listOf("Başa dön" to -1) + entries)
         MaterialAlertDialogBuilder(this)
             .setTitle("İçindekiler")
-            .setItems(entries.map { it.first }.toTypedArray()) { _, which -> go(entries[which].second, 0f) }
+            .setItems(items.map { it.first }.toTypedArray()) { _, which ->
+                val (_, sec) = items[which]
+                if (sec < 0) web.evaluateJavascript("window.scrollTo(0,0)", null) else goTo(sec, 0f)
+            }
             .show()
     }
 
@@ -345,7 +375,7 @@ class TextReaderActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle("Yazı boyutu")
             .setSingleChoiceItems(labels, cur) { d, which ->
-                Prefs.setInt(this, "text_size", sizes[which]); applyStyle(false); d.dismiss()
+                Prefs.setInt(this, "text_size", sizes[which]); restyleKeepingPlace(); d.dismiss()
             }.show()
     }
 
@@ -353,7 +383,7 @@ class TextReaderActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle("Tema")
             .setSingleChoiceItems(themes.map { it.first }.toTypedArray(), themeIndex()) { d, which ->
-                Prefs.setInt(this, "text_theme", which); applyStyle(false); d.dismiss()
+                Prefs.setInt(this, "text_theme", which); restyleKeepingPlace(); d.dismiss()
             }.show()
     }
 }
