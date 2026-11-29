@@ -59,6 +59,12 @@ object Footnotes {
         if(t.length<=3) a.parentNode.removeChild(a);
         else { var sp=document.createElement('span'); sp.textContent=t; a.parentNode.replaceChild(sp,a); }
       }
+      var em=c.querySelectorAll('sup,sub,span,b,i,em,strong,small');
+      for(var q=em.length-1;q>=0;q--){ if(!(em[q].textContent||'').trim() && !em[q].querySelector('img')) em[q].parentNode.removeChild(em[q]); }
+      c.normalize();
+      var tw=document.createTreeWalker(c,NodeFilter.SHOW_TEXT,null), x, txs=[];
+      while((x=tw.nextNode())) txs.push(x);
+      txs.forEach(function(t){ t.nodeValue=t.nodeValue.replace(/[\[\(]\s*[\]\)]/g,''); });
       p.appendChild(c);
     }
     if(!(p.textContent||'').trim()) return false;
