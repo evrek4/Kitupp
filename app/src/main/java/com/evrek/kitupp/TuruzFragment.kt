@@ -69,6 +69,7 @@ class TuruzFragment : Fragment() {
         })
         refresh.setOnRefreshListener { load(true) }
         view.findViewById<Button>(R.id.retry).setOnClickListener { load(adapter.items.isEmpty()) }
+        view.findViewById<Button>(R.id.relay).setOnClickListener { RelayDialog.show(requireContext()) { load(true) } }
 
         val chips = view.findViewById<ChipGroup>(R.id.chips)
         Turuz.categories.forEachIndexed { i, (name, catId) ->
@@ -160,7 +161,7 @@ class TuruzFragment : Fragment() {
                 adapter.notifyDataSetChanged()
                 if (adapter.items.isEmpty()) showStatus(if (q != null) "\"$q\" için sonuç bulunamadı." else "Kitap bulunamadı.", false)
             }.onFailure { e ->
-                if (adapter.items.isEmpty()) showStatus("Turuz'a bağlanılamadı.\n(${e.javaClass.simpleName}: ${e.message?.take(170)})\n[${Net.lastInfo} · TLS ${Net.tlsMode}]", true)
+                if (adapter.items.isEmpty()) showStatus("Turuz'a bağlanılamadı.\n(${e.javaClass.simpleName}: ${e.message?.take(170)})\n[${Net.lastInfo} · ${TuruzHeaders.modeNames[TuruzHeaders.mode]}]", true)
                 else requireContext().toast("Daha fazla yüklenemedi")
             }
         }
@@ -170,6 +171,7 @@ class TuruzFragment : Fragment() {
         status.visibility = View.VISIBLE
         statusText.text = msg
         view?.findViewById<View>(R.id.retry)?.visibility = if (retry) View.VISIBLE else View.GONE
+        view?.findViewById<View>(R.id.relay)?.visibility = if (retry) View.VISIBLE else View.GONE
     }
 
     inner class ItemAdapter : RecyclerView.Adapter<ItemAdapter.H>() {
@@ -334,5 +336,49 @@ class BookDetailSheet : BottomSheetDialogFragment() {
                 }
             }
         }
+    }
+}
+
+object RelayDialog {
+    fun show(ctx: android.content.Context, onSaved: () -> Unit) {
+        val pad = (20 * ctx.resources.displayMetrics.density).toInt()
+        val box = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val help = TextView(ctx).apply {
+            text = "Turuz Türkiye'den gelen bağlantıları reddediyor. Kendi ücretsiz aktarıcını 5 dakikada kurabilirsin:\n\n" +
+                "1) dash.cloudflare.com adresinde ücretsiz hesap aç.\n" +
+                "2) Workers & Pages → Create → Worker → Deploy.\n" +
+                "3) Edit code → içindekini sil, aşağıdaki \"Kodu kopyala\" ile aldığın kodu yapıştır → Deploy.\n" +
+                "4) Sana verilen …workers.dev adresini buraya yapıştır."
+            textSize = 14f
+        }
+        val input = android.widget.EditText(ctx).apply {
+            hint = "https://kitupp.xxx.workers.dev"
+            setText(Prefs.str(ctx, "worker_url") ?: "")
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+            isSingleLine = true
+        }
+        box.addView(help)
+        box.addView(input)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Turuz aktarıcısı")
+            .setView(box)
+            .setPositiveButton("Kaydet") { _, _ ->
+                var u = input.text.toString().trim()
+                if (u.isNotEmpty() && !u.startsWith("http")) u = "https://$u"
+                Prefs.setStr(ctx, "worker_url", u.ifEmpty { null })
+                TuruzHeaders.workerUrl = u.ifEmpty { null }
+                if (u.isNotEmpty()) TuruzHeaders.mode = 1
+                onSaved()
+            }
+            .setNeutralButton("Kodu kopyala") { _, _ ->
+                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Kitupp Worker", WORKER_CODE))
+                ctx.toast("Kod kopyalandı. Cloudflare'de yapıştır.")
+            }
+            .setNegativeButton("Vazgeç", null)
+            .show()
     }
 }

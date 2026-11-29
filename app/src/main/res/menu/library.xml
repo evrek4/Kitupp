@@ -8,4 +8,6 @@
         app:showAsAction="ifRoom" />
     <item android:id="@+id/action_folder" android:icon="@drawable/ic_folder" android:title="Klasör tara"
         app:showAsAction="ifRoom" />
+    <item android:id="@+id/action_relay" android:title="Turuz aktarıcısı"
+        app:showAsAction="never" />
 </menu>

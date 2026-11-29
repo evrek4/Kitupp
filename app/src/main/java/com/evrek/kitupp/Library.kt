@@ -22,6 +22,7 @@ class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         Library.init(this)
+        TuruzHeaders.workerUrl = Prefs.str(this, "worker_url")
     }
 
     // Kapak resimleri de aynı engel aşan bağlantıdan insin
@@ -221,4 +222,6 @@ object Prefs {
     fun setBool(ctx: Context, key: String, v: Boolean) = p(ctx).edit().putBoolean(key, v).apply()
     fun int(ctx: Context, key: String, def: Int) = p(ctx).getInt(key, def)
     fun setInt(ctx: Context, key: String, v: Int) = p(ctx).edit().putInt(key, v).apply()
+    fun str(ctx: Context, key: String): String? = p(ctx).getString(key, null)?.ifBlank { null }
+    fun setStr(ctx: Context, key: String, v: String?) = p(ctx).edit().putString(key, v).apply()
 }

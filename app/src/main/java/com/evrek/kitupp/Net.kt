@@ -212,63 +212,99 @@ class SplitOutputStream(private val base: OutputStream, private val socket: Sock
 }
 
 /**
- * Turuz istekleri için tarayıcı başlıkları. Sunucu 403/503 verirse sıradaki kimlikle tekrar dener
- * ve çalışanı hatırlar.
+ * Turuz istekleri: önce doğrudan (tarayıcı başlıklarıyla), Turuz Türkiye'yi reddederse
+ * yurt dışı aktarıcılar üzerinden. Çalışan yol hatırlanır.
  */
 class TuruzHeaders : Interceptor {
     companion object {
-        @Volatile var index = 0
-        val profiles: List<Map<String, String>> = listOf(
-            mapOf(
-                "User-Agent" to "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
-                "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-                "Accept-Language" to "tr-TR,tr;q=0.9,az;q=0.8,en;q=0.7",
-                "Upgrade-Insecure-Requests" to "1",
-                "sec-ch-ua" to "\"Google Chrome\";v=\"131\", \"Chromium\";v=\"131\", \"Not_A Brand\";v=\"24\"",
-                "sec-ch-ua-mobile" to "?1",
-                "sec-ch-ua-platform" to "\"Android\"",
-                "Sec-Fetch-Dest" to "document",
-                "Sec-Fetch-Mode" to "navigate",
-                "Sec-Fetch-Site" to "none",
-            ),
-            mapOf(
-                "User-Agent" to "Kitupp/1.0 (Android; e-kitap okuyucu)",
-                "Accept" to "*/*",
-            ),
-            mapOf(
-                "User-Agent" to "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0",
-                "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                "Accept-Language" to "tr-TR,tr;q=0.8,en-US;q=0.5,en;q=0.3",
-            ),
-            mapOf(
-                "User-Agent" to "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
-            ),
+        /** 0 doğrudan, 1 kendi Worker'ın, 2 allorigins, 3 codetabs */
+        @Volatile var mode = 0
+        @Volatile var workerUrl: String? = null
+        val modeNames = listOf("doğrudan", "kendi aktarıcın", "aktarıcı A", "aktarıcı B")
+
+        val browser: Map<String, String> = mapOf(
+            "User-Agent" to "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+            "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+            "Accept-Language" to "tr-TR,tr;q=0.9,az;q=0.8,en;q=0.7",
         )
+
+        private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+
+        fun relayUrl(mode: Int, target: String): String? = when (mode) {
+            1 -> workerUrl?.trimEnd('/')?.let { "$it/?u=" + enc(target) }
+            2 -> "https://api.allorigins.win/raw?url=" + enc(target)
+            3 -> "https://api.codetabs.com/v1/proxy?quest=" + enc(target)
+            else -> null
+        }
     }
 
-    private fun build(req: Request, i: Int): Request {
+    private fun direct(chain: Interceptor.Chain, req: Request): Response {
         val b = req.newBuilder()
-        for ((k, v) in profiles[i]) b.header(k, v)
+        for ((k, v) in browser) b.header(k, v)
         if (req.header("Referer") == null && req.url.encodedPath != "/") b.header("Referer", "https://turuz.com/")
-        return b.build()
+        return chain.proceed(b.build())
+    }
+
+    private fun relay(chain: Interceptor.Chain, req: Request, m: Int): Response? {
+        val url = relayUrl(m, req.url.toString()) ?: return null
+        val b = Request.Builder().url(url).get()
+        for ((k, v) in browser) b.header(k, v)
+        return chain.proceed(b.build())
     }
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val req = chain.request()
         val host = req.url.host
         if (host != "turuz.com" && !host.endsWith(".turuz.com")) return chain.proceed(req)
-        val start = index
+
+        val order = ArrayList<Int>()
+        order.add(mode)
+        if (workerUrl != null) order.add(1)
+        order.addAll(listOf(0, 2, 3))
         var last: Response? = null
-        for (k in profiles.indices) {
-            val i = (start + k) % profiles.size
-            last?.close()
-            val r = chain.proceed(build(req, i))
-            if (r.code != 403 && r.code != 503 && r.code != 429) {
-                index = i
+        var lastError: java.io.IOException? = null
+        for (m in order.distinct()) {
+            if (m == 1 && workerUrl == null) continue
+            val r = try {
+                if (m == 0) direct(chain, req) else relay(chain, req, m)
+            } catch (e: java.io.IOException) {
+                lastError = e; null
+            } ?: continue
+            if (r.isSuccessful || r.code in 300..399 || r.code == 404) {
+                last?.close()
+                mode = m
                 return r
             }
+            last?.close()
             last = r
         }
-        return last!!
+        return last ?: throw (lastError ?: java.io.IOException("Turuz'a ulaşılamadı"))
     }
 }
+
+/** Kullanıcının kendi Cloudflare Worker'ına yapıştıracağı aktarıcı kodu. */
+const val WORKER_CODE = """export default {
+  async fetch(request) {
+    const url = new URL(request.url);
+    const u = url.searchParams.get("u");
+    if (!u) return new Response("Kitupp aktarıcı çalışıyor");
+    let t;
+    try { t = new URL(u); } catch (e) { return new Response("Geçersiz adres", { status: 400 }); }
+    if (!(t.hostname === "turuz.com" || t.hostname.endsWith(".turuz.com"))) {
+      return new Response("Sadece turuz.com", { status: 403 });
+    }
+    const r = await fetch(t.toString(), {
+      headers: {
+        "User-Agent": request.headers.get("User-Agent") || "Mozilla/5.0",
+        "Accept": request.headers.get("Accept") || "*/*",
+        "Accept-Language": "tr,az;q=0.9",
+        "Referer": "https://turuz.com/"
+      },
+      redirect: "follow"
+    });
+    const h = new Headers(r.headers);
+    h.delete("set-cookie");
+    return new Response(r.body, { status: r.status, headers: h });
+  }
+};
+"""

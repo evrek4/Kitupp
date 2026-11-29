@@ -88,7 +88,7 @@ object Turuz {
                 throw IOException("Sunucu ${resp.code}$cf$ray$country «$title»")
             }
             val html = resp.body?.string() ?: throw IOException("Boş yanıt")
-            return Jsoup.parse(html, resp.request.url.toString())
+            return Jsoup.parse(html, if (resp.request.url.host.endsWith("turuz.com")) resp.request.url.toString() else url)
         }
     }
 

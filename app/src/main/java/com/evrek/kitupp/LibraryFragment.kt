@@ -69,6 +69,7 @@ class LibraryFragment : Fragment() {
             when (it.itemId) {
                 R.id.action_sort -> { chooseSort(); true }
                 R.id.action_folder -> { pickFolder.launch(null); true }
+                R.id.action_relay -> { RelayDialog.show(requireContext()) {}; true }
                 else -> false
             }
         }
