@@ -95,6 +95,7 @@ class TextReaderActivity : AppCompatActivity() {
             defaultTextEncodingName = "utf-8"
         }
         web.setBackgroundColor(Color.parseColor(themes[themeIndex()].second))
+        web.addJavascriptInterface(NoteBridge(), "KT")
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
                 applyStyle(restore = true)
@@ -148,9 +149,35 @@ class TextReaderActivity : AppCompatActivity() {
         }
     }
 
+    /** Sayfadaki betik dipnot metnini buradan ister. */
+    inner class NoteBridge {
+        @android.webkit.JavascriptInterface
+        fun find(kind: String, key: String, req: Int) {
+            val res = try {
+                if (book.format == "epub") {
+                    val cur = epubChapters.getOrNull(chapter)
+                    if (kind == "href" && cur != null) Footnotes.byHref(cur, key)
+                    else Footnotes.byNumberEpub(epubChapters, chapter, key)
+                } else Footnotes.byNumberText(txtFull, key)
+            } catch (_: Throwable) {
+                null
+            }
+            val json = org.json.JSONObject().apply {
+                put("h", res?.first ?: ""); put("t", res?.second ?: "")
+            }.toString()
+            runOnUiThread {
+                if (res == null) toast("Bu işaretin açıklaması bulunamadı")
+                if (::web.isInitialized) web.evaluateJavascript("window.ktNote($req,$json)", null)
+            }
+        }
+    }
+
+    @Volatile private var txtFull: String = ""
+
     private fun loadTxt(): List<String> {
         val bytes = openBookStream(book)?.use { it.readBytes() } ?: return emptyList()
         val text = decode(bytes)
+        txtFull = text
         // Büyük dosyaları paragraf sınırında yaklaşık 60 bin karakterlik parçalara böl
         val parts = ArrayList<String>()
         var start = 0
@@ -214,7 +241,7 @@ class TextReaderActivity : AppCompatActivity() {
             "margin:0 !important;word-wrap:break-word;font-family:Georgia,'Noto Serif',serif;}" +
             "p,div,span,li,td,h1,h2,h3,h4,h5,h6{color:$fg !important;background:transparent !important;}" +
             "a{color:#C0743E !important;}img,svg,video{max-width:100% !important;height:auto !important;}" +
-            ".kt-txt{white-space:pre-wrap;}"
+            ".kt-txt{white-space:pre-wrap;}" + Footnotes.css(bg, fg)
         val scroll = if (restore) pendingScroll else -1f
         val marks = org.json.JSONArray(
             if (restore) Notes.forBook(book.id).filter { it.position == chapter }
@@ -238,6 +265,7 @@ class TextReaderActivity : AppCompatActivity() {
             })();
         """.trimIndent()
         web.evaluateJavascript(js, null)
+        web.evaluateJavascript(Footnotes.JS, null)
         if (restore) pendingScroll = 0f
     }
 

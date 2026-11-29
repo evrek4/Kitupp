@@ -171,13 +171,54 @@ class LibraryFragment : Fragment() {
         val n = Notes.count(book.id)
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(book.title)
-            .setItems(arrayOf("Oku", "Notlar ($n)", "Kitaplıktan kaldır")) { _, which ->
+            .setItems(arrayOf("Oku", "Paylaş (WhatsApp vb.)", "Notlar ($n)", "Kitaplıktan kaldır")) { _, which ->
                 when (which) {
                     0 -> requireContext().openBook(book)
-                    1 -> startActivity(Intent(requireContext(), NotesActivity::class.java).putExtra("bookId", book.id))
-                    2 -> confirmRemove(book)
+                    1 -> shareBook(book)
+                    2 -> startActivity(Intent(requireContext(), NotesActivity::class.java).putExtra("bookId", book.id))
+                    3 -> confirmRemove(book)
                 }
             }.show()
+    }
+
+    /** Kitap dosyasını güzel bir adla kopyalayıp paylaşım menüsünü açar. */
+    private fun shareBook(book: Book) {
+        val ctx = requireContext().applicationContext
+        lifecycleScope.launch {
+            val uri = withContext(Dispatchers.IO) {
+                try {
+                    val dir = File(ctx.cacheDir, "share")
+                    dir.deleteRecursively(); dir.mkdirs()
+                    val out = File(dir, safeFileName(book.title) + "." + book.format)
+                    val input = ctx.openBookStream(book) ?: return@withContext null
+                    input.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+                    androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", out)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (uri == null) {
+                ctx.toast("Kitap dosyası okunamadı")
+                return@launch
+            }
+            val mime = when (book.format) {
+                "pdf" -> "application/pdf"
+                "epub" -> "application/epub+zip"
+                else -> "text/plain"
+            }
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, book.title)
+                clipData = android.content.ClipData.newRawUri(book.title, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            try {
+                startActivity(Intent.createChooser(send, "Kitabı paylaş"))
+            } catch (_: Exception) {
+                ctx.toast("Paylaşılacak uygulama bulunamadı")
+            }
+        }
     }
 
     private fun confirmRemove(book: Book) {
