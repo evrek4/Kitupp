@@ -7,6 +7,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
@@ -92,14 +93,26 @@ object Turuz {
         }
     }
 
+    /** Google çeviri vekilinden gelen adresleri asıl turuz.com adresine çevirir */
+    fun norm(u: String): String {
+        val h = u.toHttpUrlOrNull() ?: return u
+        if (!h.host.endsWith(".translate.goog")) return u
+        val orig = h.host.removeSuffix(".translate.goog")
+            .replace("--", "\u0000").replace('-', '.').replace("\u0000", "-")
+        val b = h.newBuilder().host(orig)
+        for (name in h.queryParameterNames) if (name.startsWith("_x_tr_")) b.removeAllQueryParameters(name)
+        return b.build().toString()
+    }
+
     fun parseList(doc: Document): List<TuruzItem> {
         val map = LinkedHashMap<String, TuruzItem>()
         for (a in doc.select("a[href*=/book/title/]")) {
-            val url = a.absUrl("href").substringBefore('#')
+            if (a.closest(".page-topmenu, .navbar, .bxslider, .slider-box") != null) continue
+            val url = norm(a.absUrl("href")).substringBefore('#')
             if (url.isEmpty()) continue
             val img = a.selectFirst("img")
             val cover = img?.let { i ->
-                i.absUrl("data-src").ifEmpty { i.absUrl("src") }.ifEmpty { null }
+                norm(i.absUrl("data-src").ifEmpty { i.absUrl("src") }).ifEmpty { null }
             }
             val t = (img?.attr("alt")?.takeIf { it.isNotBlank() }
                 ?: a.attr("title").takeIf { it.isNotBlank() }
@@ -130,10 +143,10 @@ object Turuz {
     fun detail(item: TuruzItem): TuruzDetail {
         val doc = fetch(item.url)
         val links = doc.select("a[href]")
-        val pdf = links.map { it.absUrl("href") }
+        val pdf = links.map { norm(it.absUrl("href")) }
             .firstOrNull { it.substringBefore('?').lowercase().endsWith(".pdf") }
-        val read = links.firstOrNull { it.attr("href").contains("/index/view/") }?.absUrl("href")
-        val cover = doc.select("img[src*=source-thumb]").firstOrNull()?.absUrl("src")
+        val read = links.firstOrNull { it.attr("href").contains("/index/view/") }?.absUrl("href")?.let { norm(it) }
+        val cover = doc.select("img[src*=source-thumb]").firstOrNull()?.absUrl("src")?.let { norm(it) }
             ?: doc.selectFirst("meta[property=og:image]")?.attr("content")?.ifEmpty { null }
             ?: item.cover
 

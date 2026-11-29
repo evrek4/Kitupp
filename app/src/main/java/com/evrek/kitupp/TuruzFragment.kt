@@ -347,15 +347,16 @@ object RelayDialog {
             setPadding(pad, pad / 2, pad, 0)
         }
         val help = TextView(ctx).apply {
-            text = "Turuz Türkiye'den gelen bağlantıları reddediyor. Kendi ücretsiz aktarıcını 5 dakikada kurabilirsin:\n\n" +
-                "1) dash.cloudflare.com adresinde ücretsiz hesap aç.\n" +
-                "2) Workers & Pages → Create → Worker → Deploy.\n" +
-                "3) Edit code → içindekini sil, aşağıdaki \"Kodu kopyala\" ile aldığın kodu yapıştır → Deploy.\n" +
-                "4) Sana verilen …workers.dev adresini buraya yapıştır."
+            text = "Turuz, Türkiye'den ve Cloudflare'den gelen bağlantıları reddediyor ama Google'ı engellemiyor. " +
+                "PDF'leri indirmek için kendi ücretsiz Google aktarıcını kurabilirsin:\n\n" +
+                "1) Bilgisayarda script.google.com → Yeni proje.\n" +
+                "2) İçindekini sil, aşağıdaki \"Kodu kopyala\" ile aldığın kodu yapıştır, kaydet.\n" +
+                "3) Dağıt → Yeni dağıtım → Tür: Web uygulaması; Erişim: Herkes → Dağıt → izin ver.\n" +
+                "4) Verilen …/exec adresini buraya yapıştır."
             textSize = 14f
         }
         val input = android.widget.EditText(ctx).apply {
-            hint = "https://kitupp.xxx.workers.dev"
+            hint = "https://script.google.com/macros/s/…/exec"
             setText(Prefs.str(ctx, "worker_url") ?: "")
             inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
             isSingleLine = true
@@ -368,15 +369,19 @@ object RelayDialog {
             .setPositiveButton("Kaydet") { _, _ ->
                 var u = input.text.toString().trim()
                 if (u.isNotEmpty() && !u.startsWith("http")) u = "https://$u"
-                Prefs.setStr(ctx, "worker_url", u.ifEmpty { null })
-                TuruzHeaders.workerUrl = u.ifEmpty { null }
-                if (u.isNotEmpty()) TuruzHeaders.mode = 1
+                if (u.contains("script.google.com")) {
+                    Prefs.setStr(ctx, "gas_url", u)
+                    TuruzHeaders.gasUrl = u
+                } else {
+                    Prefs.setStr(ctx, "worker_url", u.ifEmpty { null })
+                    TuruzHeaders.workerUrl = u.ifEmpty { null } ?: Prefs.str(ctx, "worker_default")
+                }
                 onSaved()
             }
             .setNeutralButton("Kodu kopyala") { _, _ ->
                 val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
-                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Kitupp Worker", WORKER_CODE))
-                ctx.toast("Kod kopyalandı. Cloudflare'de yapıştır.")
+                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Kitupp aktarıcı", GAS_CODE))
+                ctx.toast("Kod kopyalandı. Apps Script'e yapıştır.")
             }
             .setNegativeButton("Vazgeç", null)
             .show()

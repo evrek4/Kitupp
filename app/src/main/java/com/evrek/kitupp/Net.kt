@@ -1,6 +1,12 @@
 package com.evrek.kitupp
 
 import okhttp3.Dns
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okio.buffer
+import okio.source
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
@@ -221,7 +227,9 @@ class TuruzHeaders : Interceptor {
         @Volatile var mode = 0
         @Volatile var workerUrl: String? = null
         @Volatile var archiveViaRelay = false
-        val modeNames = listOf("doğrudan", "kendi aktarıcın", "aktarıcı A", "aktarıcı B")
+        /** Google Apps Script aktarıcısı (PDF ve resimler için; yanıt base64) */
+        @Volatile var gasUrl: String? = null
+        val modeNames = listOf("doğrudan", "Cloudflare aktarıcı", "aktarıcı A", "aktarıcı B", "Google çeviri", "Google aktarıcı")
 
         val browser: Map<String, String> = mapOf(
             "User-Agent" to "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
@@ -231,10 +239,27 @@ class TuruzHeaders : Interceptor {
 
         private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
 
+        /** Google çeviri vekil adresi: sayfa Google sunucularından çekilir */
+        fun translateUrl(target: String): String? {
+            val u = target.toHttpUrlOrNull() ?: return null
+            if (u.host != "turuz.com" && !u.host.endsWith(".turuz.com")) return null
+            val host = u.host.replace("-", "--").replace('.', '-') + ".translate.goog"
+            return u.newBuilder().scheme("https").host(host)
+                .setQueryParameter("_x_tr_sl", "auto")
+                .setQueryParameter("_x_tr_tl", "tr")
+                .setQueryParameter("_x_tr_hl", "tr")
+                .build().toString()
+        }
+
+        private val binaryExt = setOf("pdf", "jpg", "jpeg", "png", "gif", "webp", "epub", "djvu", "zip")
+        fun isBinary(path: String) = path.substringAfterLast('.', "").lowercase() in binaryExt
+
         fun relayUrl(mode: Int, target: String): String? = when (mode) {
             1 -> workerUrl?.trimEnd('/')?.let { "$it/?u=" + enc(target) }
             2 -> "https://api.allorigins.win/raw?url=" + enc(target)
             3 -> "https://api.codetabs.com/v1/proxy?quest=" + enc(target)
+            4 -> translateUrl(target)
+            5 -> gasUrl?.let { "$it?u=" + enc(target) }
             else -> null
         }
     }
@@ -251,6 +276,40 @@ class TuruzHeaders : Interceptor {
         val b = Request.Builder().url(url).get()
         for ((k, v) in browser) b.header(k, v)
         return chain.proceed(b.build())
+    }
+
+    /** Apps Script yanıtı base64 metindir; burada asıl dosyaya çevrilir. */
+    private fun gas(chain: Interceptor.Chain, req: Request): Response? {
+        val url = relayUrl(5, req.url.toString()) ?: return null
+        val r = chain.proceed(Request.Builder().url(url).header("User-Agent", browser["User-Agent"]!!).get().build())
+        val body = r.body ?: return r
+        if (!r.isSuccessful) return r
+        val raw = java.io.BufferedInputStream(body.byteStream(), 64 * 1024)
+        raw.mark(16)
+        val head = ByteArray(4)
+        val n = raw.read(head)
+        raw.reset()
+        val h = if (n > 0) String(head, 0, n, Charsets.ISO_8859_1) else ""
+        if (n <= 0 || h.startsWith("ERR") || h.startsWith("<")) {
+            raw.close()
+            return r.newBuilder().code(502).message("Aktarıcı hatası")
+                .body(ByteArray(0).toResponseBody(null)).build()
+        }
+        val ext = req.url.encodedPath.substringAfterLast('.', "").lowercase()
+        val ct = when (ext) {
+            "pdf" -> "application/pdf"
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "gif" -> "image/gif"
+            "webp" -> "image/webp"
+            "epub" -> "application/epub+zip"
+            else -> "application/octet-stream"
+        }
+        val decoded = java.util.Base64.getMimeDecoder().wrap(raw)
+        return r.newBuilder()
+            .removeHeader("Content-Length").header("Content-Type", ct)
+            .body(decoded.source().buffer().asResponseBody(ct.toMediaTypeOrNull(), -1L))
+            .build()
     }
 
     /** archive.org: önce doğrudan; engellenirse (bağlantı hatası / 403 / 451) kendi aktarıcın üzerinden */
@@ -278,22 +337,39 @@ class TuruzHeaders : Interceptor {
         if (host == "archive.org" || host.endsWith(".archive.org")) return archive(chain, req)
         if (host != "turuz.com" && !host.endsWith(".turuz.com")) return chain.proceed(req)
 
+        val binary = isBinary(req.url.encodedPath)
         val order = ArrayList<Int>()
-        order.add(mode)
-        if (workerUrl != null) order.add(1)
-        order.addAll(listOf(0, 2, 3))
+        if (binary) {
+            // PDF ve resimler: Google aktarıcı en güvenilir yol
+            if (gasUrl != null) order.add(5)
+            order.add(0)
+            if (workerUrl != null) order.add(1)
+        } else {
+            order.add(mode)
+            order.add(4)
+            order.add(0)
+            if (workerUrl != null) order.add(1)
+            if (gasUrl != null) order.add(5)
+            order.addAll(listOf(2, 3))
+        }
         var last: Response? = null
         var lastError: java.io.IOException? = null
         for (m in order.distinct()) {
             if (m == 1 && workerUrl == null) continue
+            if (m == 5 && gasUrl == null) continue
+            if (binary && m == 4) continue
             val r = try {
-                if (m == 0) direct(chain, req) else relay(chain, req, m)
+                when (m) {
+                    0 -> direct(chain, req)
+                    5 -> gas(chain, req)
+                    else -> relay(chain, req, m)
+                }
             } catch (e: java.io.IOException) {
                 lastError = e; null
             } ?: continue
-            if (r.isSuccessful || r.code in 300..399 || r.code == 404) {
+            if (r.isSuccessful || r.code == 404) {
                 last?.close()
-                mode = m
+                if (!binary) mode = m
                 return r
             }
             last?.close()
@@ -328,4 +404,31 @@ const val WORKER_CODE = """export default {
     return new Response(r.body, { status: r.status, headers: h });
   }
 };
+"""
+
+/** Kullanıcının Google Apps Script'e yapıştıracağı aktarıcı kodu */
+const val GAS_CODE = """// Kitupp Google aktarıcısı: turuz.com ve archive.org dosyalarını Google sunucularından çeker.
+// Yanıt base64 metindir; uygulama bunu asıl dosyaya çevirir.
+function doGet(e) {
+  var u = (e && e.parameter && e.parameter.u) || '';
+  if (!u) return ContentService.createTextOutput('Kitupp aktarici calisiyor');
+  if (!/^https?:\/\/([a-z0-9-]+\.)*(turuz\.com|archive\.org)\//i.test(u)) {
+    return ContentService.createTextOutput('ERR 403 izin verilmeyen adres');
+  }
+  try {
+    var r = UrlFetchApp.fetch(u, {
+      muteHttpExceptions: true,
+      followRedirects: true,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
+        'Referer': 'https://turuz.com/'
+      }
+    });
+    var code = r.getResponseCode();
+    if (code >= 400) return ContentService.createTextOutput('ERR ' + code);
+    return ContentService.createTextOutput(Utilities.base64Encode(r.getContent()));
+  } catch (err) {
+    return ContentService.createTextOutput('ERR ' + err);
+  }
+}
 """
