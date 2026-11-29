@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical">
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent" android:layout_height="?attr/actionBarSize"
+        android:background="#201A14"
+        android:theme="@style/ThemeOverlay.Material3.Dark.ActionBar"
+        app:navigationIcon="@drawable/ic_back"
+        app:titleTextAppearance="@style/TextAppearance.Material3.TitleSmall" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1">
+        <WebView android:id="@+id/web"
+            android:layout_width="match_parent" android:layout_height="match_parent" />
+        <ProgressBar android:id="@+id/loading"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="center" />
+    </FrameLayout>
+    <LinearLayout android:id="@+id/bottomBar"
+        android:layout_width="match_parent" android:layout_height="48dp"
+        android:background="#201A14" android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <ImageButton android:id="@+id/prev"
+            android:layout_width="56dp" android:layout_height="match_parent"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Önceki bölüm" android:src="@drawable/ic_prev"
+            app:tint="@android:color/white" />
+        <TextView android:id="@+id/chapterText"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center" android:textColor="@android:color/white" android:textSize="13sp" />
+        <ImageButton android:id="@+id/next"
+            android:layout_width="56dp" android:layout_height="match_parent"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Sonraki bölüm" android:src="@drawable/ic_next"
+            app:tint="@android:color/white" />
+    </LinearLayout>
+</LinearLayout>

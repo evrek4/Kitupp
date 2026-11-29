@@ -1,0 +1,9 @@
+<resources>
+    <color name="brand">#9A4A1E</color>
+    <color name="brand_dark">#F0A574</color>
+    <color name="paper">#FBF7F1</color>
+    <color name="ink">#2B2118</color>
+    <color name="cover_placeholder">#E6DCCF</color>
+    <color name="launcher_bg">#9A4A1E</color>
+    <color name="reader_bar">#E6201A14</color>
+</resources>

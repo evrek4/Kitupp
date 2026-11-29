@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Turuz bazı kapak/PDF adreslerini http ile veriyor -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">turuz.com</domain>
+    </domain-config>
+</network-security-config>

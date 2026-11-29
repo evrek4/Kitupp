@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical">
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent" android:layout_height="?attr/actionBarSize"
+            app:title="Kitaplığım"
+            app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/list"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingBottom="96dp" />
+            <LinearLayout android:id="@+id/empty"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:gravity="center" android:orientation="vertical" android:padding="32dp"
+                android:visibility="gone">
+                <ImageView android:layout_width="72dp" android:layout_height="72dp"
+                    android:src="@drawable/ic_book" android:alpha="0.35" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp" android:gravity="center"
+                    android:text="Henüz kitap yok"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp" android:gravity="center" android:alpha="0.7"
+                    android:text="Telefondaki PDF, EPUB ve TXT dosyalarını ekle ya da Turuz'dan ücretsiz kitap indir." />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/emptyAdd"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp" android:text="Telefondan ekle" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/emptyTuruz"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Turuz'a göz at" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+        android:id="@+id/fab"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end" android:layout_margin="16dp"
+        android:text="Kitap ekle" app:icon="@drawable/ic_add" />
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

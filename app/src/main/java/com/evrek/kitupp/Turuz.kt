@@ -1,0 +1,233 @@
+package com.evrek.kitupp
+
+import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import java.io.File
+import java.io.IOException
+import java.io.Serializable
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+
+data class TuruzItem(val title: String, val url: String, val cover: String?) : Serializable
+
+data class TuruzDetail(
+    val title: String,
+    val pdfUrl: String?,
+    val readUrl: String?,
+    val cover: String?,
+    val info: List<Pair<String, String>>,
+    val author: String,
+)
+
+object Turuz {
+    const val BASE = "https://turuz.com"
+    const val UA = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+
+    val categories: List<Pair<String, Int?>> = listOf(
+        "Yeni" to null,
+        "Şiir" to 16,
+        "Türkoloji" to 5,
+        "Dil Dilçilik" to 8,
+        "Sözlük" to 2,
+        "Folklor" to 6,
+        "Mitoloji" to 20,
+        "Dede Korkut" to 21,
+        "Şehriyar" to 9,
+        "Felsefe" to 15,
+        "El Yazıları" to 3,
+        "Atalar Sözü" to 22,
+        "Bayatılar" to 24,
+        "Tapmaca" to 25,
+        "Çocuklar" to 18,
+        "Gülmece" to 23,
+        "Müzik" to 7,
+        "Novhe" to 26,
+        "Her Konudan" to 17,
+        "El Bilimi Dergisi" to 27,
+    )
+
+    val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .build()
+
+    fun listUrl(category: Int?, page: Int): String = when {
+        category == null && page <= 1 -> "$BASE/"
+        category == null -> "$BASE/index/default/page/$page"
+        page <= 1 -> "$BASE/book/list/category/$category"
+        else -> "$BASE/book/list/category/$category/page/$page"
+    }
+
+    fun searchUrl(q: String) = "$BASE/search?q=" + URLEncoder.encode(q.trim(), "UTF-8")
+
+    fun fetch(url: String): Document {
+        val req = Request.Builder().url(url)
+            .header("User-Agent", UA)
+            .header("Accept-Language", "tr,az;q=0.9,en;q=0.5")
+            .build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw IOException("Sunucu hatası: ${resp.code}")
+            val html = resp.body?.string() ?: throw IOException("Boş yanıt")
+            return Jsoup.parse(html, resp.request.url.toString())
+        }
+    }
+
+    fun parseList(doc: Document): List<TuruzItem> {
+        val map = LinkedHashMap<String, TuruzItem>()
+        for (a in doc.select("a[href*=/book/title/]")) {
+            val url = a.absUrl("href").substringBefore('#')
+            if (url.isEmpty()) continue
+            val img = a.selectFirst("img")
+            val cover = img?.let { i ->
+                i.absUrl("data-src").ifEmpty { i.absUrl("src") }.ifEmpty { null }
+            }
+            val t = (img?.attr("alt")?.takeIf { it.isNotBlank() }
+                ?: a.attr("title").takeIf { it.isNotBlank() }
+                ?: a.text()).trim()
+            val old = map[url]
+            map[url] = if (old == null) {
+                TuruzItem(t.ifEmpty { titleFromUrl(url) }, url, cover)
+            } else {
+                TuruzItem(
+                    if (old.title == titleFromUrl(url) && t.isNotEmpty()) t else old.title,
+                    url,
+                    old.cover ?: cover,
+                )
+            }
+        }
+        return map.values.toList()
+    }
+
+    fun titleFromUrl(url: String): String {
+        val slug = url.substringAfter("/book/title/").substringBefore('?')
+        return try {
+            URLDecoder.decode(slug, "UTF-8").replace("-", " - ").replace(Regex("\\s+"), " ").trim()
+        } catch (_: Exception) {
+            slug
+        }
+    }
+
+    fun detail(item: TuruzItem): TuruzDetail {
+        val doc = fetch(item.url)
+        val links = doc.select("a[href]")
+        val pdf = links.map { it.absUrl("href") }
+            .firstOrNull { it.substringBefore('?').lowercase().endsWith(".pdf") }
+        val read = links.firstOrNull { it.attr("href").contains("/index/view/") }?.absUrl("href")
+        val cover = doc.select("img[src*=source-thumb]").firstOrNull()?.absUrl("src")
+            ?: doc.selectFirst("meta[property=og:image]")?.attr("content")?.ifEmpty { null }
+            ?: item.cover
+
+        val info = ArrayList<Pair<String, String>>()
+        for (tr in doc.select("tr")) {
+            val cells = tr.select("th,td")
+            if (cells.size < 2) continue
+            val k = cells[0].text().trim().trimEnd(':', ' ')
+            val v = cells[1].text().trim()
+            if (k.isEmpty() || v.isEmpty() || k.length > 30 || v.length > 200) continue
+            if (v.equals("İndir", true) || v.equals("Okuma", true) || k.equals("İndir", true)) continue
+            if (info.none { it.first == k }) info.add(k to v)
+        }
+        val author = info.firstOrNull {
+            val k = it.first.lowercase()
+            k.contains("yazar") || k.contains("müəllif") || k.contains("author")
+        }?.second.orEmpty()
+        return TuruzDetail(item.title, pdf, read, cover, info.take(10), author)
+    }
+}
+
+object Downloads {
+    /** sayfa adresi -> yüzde (0..100) */
+    val progress = MutableStateFlow<Map<String, Int>>(emptyMap())
+    /** sayfa adresi, kitap (başarısızsa null) */
+    val done = MutableSharedFlow<Pair<String, Book?>>(extraBufferCapacity = 16)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun isRunning(key: String) = progress.value.containsKey(key)
+
+    private fun set(key: String, v: Int?) {
+        val m = progress.value.toMutableMap()
+        if (v == null) m.remove(key) else m[key] = v
+        progress.value = m
+    }
+
+    fun start(context: Context, item: TuruzItem, detail: TuruzDetail) {
+        val ctx = context.applicationContext
+        val pdfUrl = detail.pdfUrl ?: return
+        if (isRunning(item.url)) return
+        set(item.url, 0)
+        scope.launch {
+            val book = try {
+                download(ctx, item, detail, pdfUrl)
+            } catch (e: Exception) {
+                null
+            }
+            set(item.url, null)
+            done.tryEmit(item.url to book)
+            launch(Dispatchers.Main) {
+                ctx.toast(if (book != null) "İndirildi: ${book.title}" else "İndirme başarısız: ${item.title}")
+            }
+            if (book != null) Covers.ensure(ctx, book)
+        }
+    }
+
+    private fun download(ctx: Context, item: TuruzItem, detail: TuruzDetail, pdfUrl: String): Book {
+        val req = Request.Builder().url(pdfUrl)
+            .header("User-Agent", Turuz.UA)
+            .header("Referer", item.url)
+            .build()
+        val dir = File(ctx.filesDir, "books").apply { mkdirs() }
+        val base = safeFileName(item.title)
+        var out = File(dir, "$base.pdf")
+        var n = 2
+        while (out.exists()) out = File(dir, "$base ($n).pdf").also { n++ }
+        val tmp = File(dir, out.name + ".part")
+        Turuz.client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+            val body = resp.body ?: throw IOException("Boş yanıt")
+            val total = body.contentLength()
+            var read = 0L
+            var last = -1
+            body.byteStream().use { input ->
+                tmp.outputStream().use { output ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val r = input.read(buf)
+                        if (r < 0) break
+                        output.write(buf, 0, r)
+                        read += r
+                        val pct = if (total > 0) (read * 100 / total).toInt() else -1
+                        if (pct != last) { last = pct; set(item.url, pct) }
+                    }
+                }
+            }
+        }
+        val head = ByteArray(5)
+        tmp.inputStream().use { it.read(head) }
+        if (!String(head, Charsets.US_ASCII).startsWith("%PDF")) {
+            tmp.delete()
+            throw IOException("İnen dosya PDF değil")
+        }
+        if (!tmp.renameTo(out)) throw IOException("Dosya kaydedilemedi")
+        val book = Book(
+            id = idFor(out.absolutePath),
+            title = item.title,
+            author = detail.author,
+            uri = out.absolutePath,
+            format = "pdf",
+            sourceUrl = item.url,
+        )
+        return Library.add(book)
+    }
+}

@@ -1,0 +1,54 @@
+name: Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: İmza anahtarı (varsa Secrets'tan)
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/kitupp.jks"
+            echo "KS_PATH=$RUNNER_TEMP/kitupp.jks" >> "$GITHUB_ENV"
+            echo "KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
+          fi
+
+      - name: APK derle
+        run: gradle --no-daemon assembleRelease
+
+      - name: APK adını düzenle
+        run: cp app/build/outputs/apk/release/app-release.apk Kitupp.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kitupp-apk
+          path: Kitupp.apk
+
+      - name: Release oluştur
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Kitupp ${{ github.run_number }}
+          files: Kitupp.apk
+          make_latest: true

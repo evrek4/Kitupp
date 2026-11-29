@@ -1,0 +1,22 @@
+<resources>
+    <style name="Theme.Kitupp" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand_dark</item>
+        <item name="colorSecondary">@color/brand_dark</item>
+        <item name="colorPrimaryContainer">#7A3510</item>
+        <item name="colorOnPrimaryContainer">#FFDBC8</item>
+        <item name="colorSecondaryContainer">#7A3510</item>
+        <item name="colorOnSecondaryContainer">#FFDBC8</item>
+        <item name="android:colorBackground">#1B1612</item>
+        <item name="colorSurface">#1B1612</item>
+        <item name="android:statusBarColor">#1B1612</item>
+        <item name="android:navigationBarColor">#1B1612</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="Theme.Kitupp.Reader" parent="Theme.Kitupp">
+        <item name="android:statusBarColor">#201A14</item>
+        <item name="android:navigationBarColor">#201A14</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

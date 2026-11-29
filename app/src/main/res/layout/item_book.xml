@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:padding="6dp"
+    android:background="?attr/selectableItemBackground">
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:cardCornerRadius="8dp" app:cardElevation="2dp" app:strokeWidth="0dp">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+            <com.evrek.kitupp.RatioImageView
+                android:id="@+id/cover"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:background="@color/cover_placeholder" android:scaleType="centerCrop" />
+            <TextView android:id="@+id/coverTitle"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:gravity="center" android:padding="10dp" android:maxLines="6"
+                android:ellipsize="end" android:textColor="@color/ink" android:textSize="13sp"
+                android:textStyle="bold" />
+            <TextView android:id="@+id/badge"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="top|end" android:layout_margin="4dp"
+                android:background="@drawable/badge_bg" android:paddingStart="5dp"
+                android:paddingEnd="5dp" android:paddingTop="1dp" android:paddingBottom="1dp"
+                android:textColor="@android:color/white" android:textSize="10sp" />
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/progress"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_gravity="bottom" app:trackThickness="3dp" app:trackCornerRadius="0dp" />
+        </FrameLayout>
+    </com.google.android.material.card.MaterialCardView>
+    <TextView android:id="@+id/title"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:ellipsize="end" android:maxLines="2"
+        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+        android:textStyle="bold" />
+    <TextView android:id="@+id/sub"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:alpha="0.65" android:ellipsize="end" android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
+</LinearLayout>
