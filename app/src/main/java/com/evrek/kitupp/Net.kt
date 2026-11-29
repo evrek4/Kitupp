@@ -228,7 +228,8 @@ class TuruzHeaders : Interceptor {
         @Volatile var workerUrl: String? = null
         @Volatile var archiveViaRelay = false
         /** Google Apps Script aktarıcısı (PDF ve resimler için; yanıt base64) */
-        @Volatile var gasUrl: String? = null
+        const val GAS_DEFAULT = "https://script.google.com/macros/s/AKfycbwzipbDujvwlM_3OVZ0_Rxc2R58YuI1hy2L9p_o6vwU4s6m9Uyc5Pl2UswIdJO7asLv/exec"
+        @Volatile var gasUrl: String? = GAS_DEFAULT
         val modeNames = listOf("doğrudan", "Cloudflare aktarıcı", "aktarıcı A", "aktarıcı B", "Google çeviri", "Google aktarıcı")
 
         val browser: Map<String, String> = mapOf(
@@ -339,19 +340,11 @@ class TuruzHeaders : Interceptor {
 
         val binary = isBinary(req.url.encodedPath)
         val order = ArrayList<Int>()
-        if (binary) {
-            // PDF ve resimler: Google aktarıcı en güvenilir yol
-            if (gasUrl != null) order.add(5)
-            order.add(0)
-            if (workerUrl != null) order.add(1)
-        } else {
-            order.add(mode)
-            order.add(4)
-            order.add(0)
-            if (workerUrl != null) order.add(1)
-            if (gasUrl != null) order.add(5)
-            order.addAll(listOf(2, 3))
-        }
+        // Google aktarıcı (Apps Script) her şeyi getirebiliyor: önce o, olmazsa diğer yollar
+        if (gasUrl != null) order.add(5)
+        if (!binary) { order.add(mode); order.add(4) }
+        order.add(0)
+        if (workerUrl != null) order.add(1)
         var last: Response? = null
         var lastError: java.io.IOException? = null
         for (m in order.distinct()) {
