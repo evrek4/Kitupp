@@ -32,6 +32,11 @@
             xmlns:app="http://schemas.android.com/apk/res-auto"
             app:icon="@drawable/ic_download" />
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/save"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:text="🔖 İndirmeden kaydet" />
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/web"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="match_parent" android:layout_height="wrap_content"

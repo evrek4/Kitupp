@@ -30,6 +30,8 @@ class LibraryFragment : Fragment() {
     private lateinit var list: RecyclerView
     private lateinit var empty: View
     private val adapter = BookAdapter()
+    private val savedAdapter = SavedAdapter()
+    private var showSaved = false
     private var query = ""
     private val listener: () -> Unit = { refresh() }
 
@@ -73,12 +75,27 @@ class LibraryFragment : Fragment() {
                 else -> false
             }
         }
+        val tabs = view.findViewById<com.google.android.material.tabs.TabLayout>(R.id.tabs)
+        tabs.addTab(tabs.newTab().setText("Kitaplarım"))
+        tabs.addTab(tabs.newTab().setText("🔖 Kaydedilenler"))
+        tabs.addOnTabSelectedListener(object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab) {
+                showSaved = tab.position == 1
+                list.adapter = if (showSaved) savedAdapter else adapter
+                view.findViewById<View>(R.id.fab).visibility = if (showSaved) View.GONE else View.VISIBLE
+                refresh()
+            }
+            override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
+            override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
+        })
         Library.addListener(listener)
+        Saved.addListener(listener)
         refresh()
     }
 
     override fun onDestroyView() {
         Library.removeListener(listener)
+        Saved.removeListener(listener)
         super.onDestroyView()
     }
 
@@ -110,7 +127,72 @@ class LibraryFragment : Fragment() {
         }
         adapter.items = books
         adapter.notifyDataSetChanged()
-        empty.visibility = if (Library.all().isEmpty()) View.VISIBLE else View.GONE
+        var saved = Saved.all()
+        if (query.isNotBlank()) {
+            val q = query.trim().lowercase()
+            saved = saved.filter { it.title.lowercase().contains(q) || it.creator.lowercase().contains(q) }
+        }
+        savedAdapter.items = saved
+        savedAdapter.notifyDataSetChanged()
+        val v = view ?: return
+        val isEmpty = if (showSaved) Saved.all().isEmpty() else Library.all().isEmpty()
+        empty.visibility = if (isEmpty) View.VISIBLE else View.GONE
+        v.findViewById<TextView>(R.id.emptyTitle).text = if (showSaved) "Kaydedilen kitap yok" else "Henüz kitap yok"
+        v.findViewById<TextView>(R.id.emptyText).text = if (showSaved)
+            "Turuz veya Arşiv'de bir kitaba basılı tutarak ya da kitap sayfasındaki 🔖 düğmesiyle indirmeden kaydedebilirsin."
+        else "Telefondaki PDF, EPUB ve TXT dosyalarını ekle ya da Turuz'dan ücretsiz kitap indir."
+        v.findViewById<View>(R.id.emptyAdd).visibility = if (showSaved) View.GONE else View.VISIBLE
+    }
+
+    /** Kaydedilen (indirilmemiş) uzak kitaplar */
+    inner class SavedAdapter : RecyclerView.Adapter<SavedAdapter.H>() {
+        var items: List<SavedBook> = emptyList()
+
+        inner class H(v: View) : RecyclerView.ViewHolder(v) {
+            val cover: ImageView = v.findViewById(R.id.cover)
+            val coverTitle: TextView = v.findViewById(R.id.coverTitle)
+            val badge: TextView = v.findViewById(R.id.badge)
+            val progress: LinearProgressIndicator = v.findViewById(R.id.progress)
+            val title: TextView = v.findViewById(R.id.title)
+            val sub: TextView = v.findViewById(R.id.sub)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+            H(LayoutInflater.from(parent.context).inflate(R.layout.item_book, parent, false))
+
+        override fun getItemCount() = items.size
+
+        override fun onBindViewHolder(h: H, position: Int) {
+            val b = items[position]
+            h.title.text = b.title
+            h.sub.text = b.sourceName + if (b.creator.isNotEmpty()) " · " + b.creator else ""
+            h.badge.text = if (b.source == "turuz") "TURUZ" else "ARŞİV"
+            h.badge.visibility = View.VISIBLE
+            h.progress.visibility = View.INVISIBLE
+            h.coverTitle.text = b.title
+            if (b.cover != null) {
+                h.coverTitle.visibility = View.GONE
+                h.cover.load(b.cover) { crossfade(true); listener(onError = { _, _ -> h.coverTitle.visibility = View.VISIBLE }) }
+            } else {
+                h.cover.setImageDrawable(null)
+                h.coverTitle.visibility = View.VISIBLE
+            }
+            h.itemView.setOnClickListener {
+                if (b.source == "turuz") {
+                    val existing = Library.findBySource(b.ref)
+                    if (existing != null) it.context.openBook(existing)
+                    else BookDetailSheet.newInstance(b.turuzItem()).show(childFragmentManager, "detail")
+                } else ArchiveSheet.newInstance(b.archiveItem()).show(childFragmentManager, "ia")
+            }
+            h.itemView.setOnLongClickListener {
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(b.title)
+                    .setItems(arrayOf("Aç", "Kaydedilenlerden çıkar")) { _, which ->
+                        if (which == 0) h.itemView.performClick() else Saved.remove(b.key)
+                    }.show()
+                true
+            }
+        }
     }
 
     private fun importUris(uris: List<Uri>) {

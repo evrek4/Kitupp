@@ -109,6 +109,11 @@ class ArchiveFragment : Fragment() {
                 Downloads.progress.collect { adapter.notifyDataSetChanged() }
             }
         }
+        val savedListener: () -> Unit = { adapter.notifyDataSetChanged() }
+        Saved.addListener(savedListener)
+        viewLifecycleOwner.lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) { Saved.removeListener(savedListener) }
+        })
         if (adapter.items.isEmpty()) load(true)
     }
 
@@ -195,12 +200,18 @@ class ArchiveFragment : Fragment() {
                     h.badge.text = "✓"
                     h.progress.visibility = View.INVISIBLE
                 }
+                Saved.has("ia:" + it.id) -> {
+                    h.badge.visibility = View.VISIBLE
+                    h.badge.text = "🔖"
+                    h.progress.visibility = View.INVISIBLE
+                }
                 else -> {
                     h.badge.visibility = View.GONE
                     h.progress.visibility = View.INVISIBLE
                 }
             }
             h.itemView.setOnClickListener { _ -> ArchiveSheet.newInstance(it).show(childFragmentManager, "ia") }
+            h.itemView.setOnLongClickListener { v -> v.context.toggleSaved(SavedBook.of(it)); true }
         }
     }
 }
@@ -277,6 +288,11 @@ class ArchiveSheet : BottomSheetDialogFragment() {
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.pageUrl))) } catch (_: Exception) {}
             }
         }
+        val save = MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            tag = "save"
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
+        }
+        root.addView(save, 1)
         root.addView(web)
         return NestedScrollView(ctx).apply { addView(root) }
     }
@@ -286,6 +302,10 @@ class ArchiveSheet : BottomSheetDialogFragment() {
         view.findViewWithTag<TextView>("title").text = item.title
         view.findViewWithTag<ImageView>("cover").load(item.cover)
         info.text = listOf(item.creator, item.year).filter { it.isNotEmpty() }.joinToString(" · ")
+        val save = view.findViewWithTag<MaterialButton>("save")
+        fun saveLabel() { save.text = if (Saved.has("ia:" + item.id)) "🔖 Kaydedildi (kaldır)" else "🔖 İndirmeden kaydet" }
+        saveLabel()
+        save.setOnClickListener { requireContext().toggleSaved(SavedBook.of(item)); saveLabel() }
 
         viewLifecycleOwner.lifecycleScope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { Archive.detail(item) } }

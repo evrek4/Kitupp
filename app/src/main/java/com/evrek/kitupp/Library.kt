@@ -23,6 +23,7 @@ class App : Application(), ImageLoaderFactory {
         super.onCreate()
         Library.init(this)
         Notes.init(this)
+        Saved.init(this)
         TuruzHeaders.workerUrl = Prefs.str(this, "worker_url") ?: Prefs.str(this, "worker_default")
         TuruzHeaders.gasUrl = Prefs.str(this, "gas_url") ?: Prefs.str(this, "gas_default") ?: TuruzHeaders.GAS_DEFAULT
         // Ortak aktarıcı adresi repodan okunur; kullanıcı kendi adresini girmediyse o kullanılır

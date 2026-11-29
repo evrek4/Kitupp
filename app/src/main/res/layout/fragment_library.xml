@@ -10,6 +10,11 @@
             android:layout_width="match_parent" android:layout_height="?attr/actionBarSize"
             app:title="Kitaplığım"
             app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge" />
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/tabs"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            app:tabGravity="fill" app:tabMode="fixed" />
         <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/list"
@@ -24,10 +29,12 @@
                     android:src="@drawable/ic_book" android:alpha="0.35" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginTop="16dp" android:gravity="center"
+                    android:id="@+id/emptyTitle"
                     android:text="Henüz kitap yok"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginTop="6dp" android:gravity="center" android:alpha="0.7"
+                    android:id="@+id/emptyText"
                     android:text="Telefondaki PDF, EPUB ve TXT dosyalarını ekle ya da Turuz'dan ücretsiz kitap indir." />
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/emptyAdd"

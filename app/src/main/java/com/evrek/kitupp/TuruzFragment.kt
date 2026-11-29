@@ -114,9 +114,11 @@ class TuruzFragment : Fragment() {
         }
         val libListener: () -> Unit = { adapter.notifyDataSetChanged() }
         Library.addListener(libListener)
+        Saved.addListener(libListener)
         viewLifecycleOwner.lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
             override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
                 Library.removeListener(libListener)
+                Saved.removeListener(libListener)
             }
         })
 
@@ -217,6 +219,11 @@ class TuruzFragment : Fragment() {
                     h.badge.text = "✓ İndirildi"
                     h.progress.visibility = View.INVISIBLE
                 }
+                Saved.has("turuz:" + it.url) -> {
+                    h.badge.visibility = View.VISIBLE
+                    h.badge.text = "🔖"
+                    h.progress.visibility = View.INVISIBLE
+                }
                 else -> {
                     h.badge.visibility = View.GONE
                     h.progress.visibility = View.INVISIBLE
@@ -227,8 +234,8 @@ class TuruzFragment : Fragment() {
                 if (existing != null) requireContext().openBook(existing)
                 else BookDetailSheet.newInstance(it).show(childFragmentManager, "detail")
             }
-            h.itemView.setOnLongClickListener { _ ->
-                BookDetailSheet.newInstance(it).show(childFragmentManager, "detail"); true
+            h.itemView.setOnLongClickListener { v ->
+                v.context.toggleSaved(SavedBook.of(it)); true
             }
         }
     }
@@ -269,6 +276,10 @@ class BookDetailSheet : BottomSheetDialogFragment() {
         web.setOnClickListener {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.url))) } catch (_: Exception) {}
         }
+        val save = view.findViewById<Button>(R.id.save)
+        fun saveLabel() { save.text = if (Saved.has("turuz:" + item.url)) "🔖 Kaydedildi (kaldır)" else "🔖 İndirmeden kaydet" }
+        saveLabel()
+        save.setOnClickListener { requireContext().toggleSaved(SavedBook.of(item)); saveLabel() }
 
         fun render() {
             val d = detail
