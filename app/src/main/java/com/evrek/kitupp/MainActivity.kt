@@ -25,6 +25,7 @@ class MainActivity : AppCompatActivity() {
                 when (item.itemId) {
                     R.id.nav_turuz -> "turuz"
                     R.id.nav_notes -> "notes"
+                    R.id.nav_archive -> "archive"
                     else -> "library"
                 }
             )
@@ -48,13 +49,14 @@ class MainActivity : AppCompatActivity() {
     private fun show(tag: String) {
         val fm = supportFragmentManager
         val tx = fm.beginTransaction()
-        for (t in listOf("library", "turuz", "notes")) {
+        for (t in listOf("library", "turuz", "archive", "notes")) {
             val f = fm.findFragmentByTag(t)
             if (t == tag) {
                 if (f == null) {
                     val nf: Fragment = when (t) {
                         "turuz" -> TuruzFragment()
                         "notes" -> NotesFragment.newInstance(null)
+                        "archive" -> ArchiveFragment()
                         else -> LibraryFragment()
                     }
                     tx.add(R.id.container, nf, t)

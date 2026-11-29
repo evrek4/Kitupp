@@ -171,37 +171,43 @@ object Downloads {
     }
 
     fun start(context: Context, item: TuruzItem, detail: TuruzDetail) {
-        val ctx = context.applicationContext
         val pdfUrl = detail.pdfUrl ?: return
-        if (isRunning(item.url)) return
-        set(item.url, 0)
+        start(context, item.url, item.title, detail.author, pdfUrl, "pdf", item.url)
+    }
+
+    /**
+     * Genel indirme. [key] indirmeyi ve kitaplıktaki kaydı tanımlar (Book.sourceUrl).
+     */
+    fun start(context: Context, key: String, title: String, author: String, fileUrl: String, format: String, referer: String?) {
+        val ctx = context.applicationContext
+        if (isRunning(key)) return
+        set(key, 0)
         scope.launch {
             val book = try {
-                download(ctx, item, detail, pdfUrl)
+                download(ctx, key, title, author, fileUrl, format, referer)
             } catch (e: Exception) {
                 null
             }
-            set(item.url, null)
-            done.tryEmit(item.url to book)
+            set(key, null)
+            done.tryEmit(key to book)
             launch(Dispatchers.Main) {
-                ctx.toast(if (book != null) "İndirildi: ${book.title}" else "İndirme başarısız: ${item.title}")
+                ctx.toast(if (book != null) "İndirildi: ${book.title}" else "İndirme başarısız: $title")
             }
             if (book != null) Covers.ensure(ctx, book)
         }
     }
 
-    private fun download(ctx: Context, item: TuruzItem, detail: TuruzDetail, pdfUrl: String): Book {
-        val req = Request.Builder().url(pdfUrl)
-            .header("User-Agent", Turuz.UA)
-            .header("Referer", item.url)
-            .build()
+    private fun download(ctx: Context, key: String, title: String, author: String, fileUrl: String, format: String, referer: String?): Book {
+        val rb = Request.Builder().url(fileUrl).header("User-Agent", Turuz.UA)
+        if (referer != null) rb.header("Referer", referer)
+        val req = rb.build()
         val dir = File(ctx.filesDir, "books").apply { mkdirs() }
-        val base = safeFileName(item.title)
-        var out = File(dir, "$base.pdf")
+        val base = safeFileName(title)
+        var out = File(dir, "$base.$format")
         var n = 2
-        while (out.exists()) out = File(dir, "$base ($n).pdf").also { n++ }
+        while (out.exists()) out = File(dir, "$base ($n).$format").also { n++ }
         val tmp = File(dir, out.name + ".part")
-        Turuz.client.newCall(req).execute().use { resp ->
+        Net.client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
             val body = resp.body ?: throw IOException("Boş yanıt")
             val total = body.contentLength()
@@ -216,25 +222,31 @@ object Downloads {
                         output.write(buf, 0, r)
                         read += r
                         val pct = if (total > 0) (read * 100 / total).toInt() else -1
-                        if (pct != last) { last = pct; set(item.url, pct) }
+                        if (pct != last) { last = pct; set(key, pct) }
                     }
                 }
             }
         }
         val head = ByteArray(5)
         tmp.inputStream().use { it.read(head) }
-        if (!String(head, Charsets.US_ASCII).startsWith("%PDF")) {
+        val sig = String(head, Charsets.ISO_8859_1)
+        val ok = when (format) {
+            "pdf" -> sig.startsWith("%PDF")
+            "epub" -> sig.startsWith("PK")
+            else -> true
+        }
+        if (!ok) {
             tmp.delete()
-            throw IOException("İnen dosya PDF değil")
+            throw IOException("İnen dosya beklenen biçimde değil")
         }
         if (!tmp.renameTo(out)) throw IOException("Dosya kaydedilemedi")
         val book = Book(
             id = idFor(out.absolutePath),
-            title = item.title,
-            author = detail.author,
+            title = title,
+            author = author,
             uri = out.absolutePath,
-            format = "pdf",
-            sourceUrl = item.url,
+            format = format,
+            sourceUrl = key,
         )
         return Library.add(book)
     }

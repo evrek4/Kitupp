@@ -220,6 +220,7 @@ class TuruzHeaders : Interceptor {
         /** 0 doğrudan, 1 kendi Worker'ın, 2 allorigins, 3 codetabs */
         @Volatile var mode = 0
         @Volatile var workerUrl: String? = null
+        @Volatile var archiveViaRelay = false
         val modeNames = listOf("doğrudan", "kendi aktarıcın", "aktarıcı A", "aktarıcı B")
 
         val browser: Map<String, String> = mapOf(
@@ -252,9 +253,29 @@ class TuruzHeaders : Interceptor {
         return chain.proceed(b.build())
     }
 
+    /** archive.org: önce doğrudan; engellenirse (bağlantı hatası / 403 / 451) kendi aktarıcın üzerinden */
+    private fun archive(chain: Interceptor.Chain, req: Request): Response {
+        val w = workerUrl
+        if (archiveViaRelay && w != null) relay(chain, req, 1)?.let { return it }
+        try {
+            val r = chain.proceed(req)
+            if ((r.code == 403 || r.code == 451) && w != null) {
+                r.close()
+                archiveViaRelay = true
+                return relay(chain, req, 1) ?: throw java.io.IOException("archive.org'a ulaşılamadı")
+            }
+            return r
+        } catch (e: java.io.IOException) {
+            if (w == null) throw e
+            archiveViaRelay = true
+            return relay(chain, req, 1) ?: throw e
+        }
+    }
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val req = chain.request()
         val host = req.url.host
+        if (host == "archive.org" || host.endsWith(".archive.org")) return archive(chain, req)
         if (host != "turuz.com" && !host.endsWith(".turuz.com")) return chain.proceed(req)
 
         val order = ArrayList<Int>()
@@ -290,15 +311,15 @@ const val WORKER_CODE = """export default {
     if (!u) return new Response("Kitupp aktarıcı çalışıyor");
     let t;
     try { t = new URL(u); } catch (e) { return new Response("Geçersiz adres", { status: 400 }); }
-    if (!(t.hostname === "turuz.com" || t.hostname.endsWith(".turuz.com"))) {
-      return new Response("Sadece turuz.com", { status: 403 });
-    }
+    const h0 = t.hostname;
+    const ok = h0 === "turuz.com" || h0.endsWith(".turuz.com") || h0 === "archive.org" || h0.endsWith(".archive.org");
+    if (!ok) return new Response("Sadece turuz.com ve archive.org", { status: 403 });
     const r = await fetch(t.toString(), {
       headers: {
         "User-Agent": request.headers.get("User-Agent") || "Mozilla/5.0",
         "Accept": request.headers.get("Accept") || "*/*",
         "Accept-Language": "tr,az;q=0.9",
-        "Referer": "https://turuz.com/"
+        "Referer": t.origin + "/"
       },
       redirect: "follow"
     });

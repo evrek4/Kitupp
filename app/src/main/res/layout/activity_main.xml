@@ -11,5 +11,6 @@
         android:elevation="0dp"
         android:theme="@style/Theme.Kitupp"
         xmlns:app="http://schemas.android.com/apk/res-auto"
+        app:labelVisibilityMode="labeled"
         app:menu="@menu/bottom_nav" />
 </LinearLayout>
