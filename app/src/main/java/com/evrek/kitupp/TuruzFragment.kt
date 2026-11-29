@@ -159,8 +159,8 @@ class TuruzFragment : Fragment() {
                 adapter.items = adapter.items + fresh
                 adapter.notifyDataSetChanged()
                 if (adapter.items.isEmpty()) showStatus(if (q != null) "\"$q\" için sonuç bulunamadı." else "Kitap bulunamadı.", false)
-            }.onFailure {
-                if (adapter.items.isEmpty()) showStatus("Turuz'a bağlanılamadı.\nİnternet bağlantını kontrol et.", true)
+            }.onFailure { e ->
+                if (adapter.items.isEmpty()) showStatus("Turuz'a bağlanılamadı.\n(${e.javaClass.simpleName}: ${e.message?.take(80)})", true)
                 else requireContext().toast("Daha fazla yüklenemedi")
             }
         }

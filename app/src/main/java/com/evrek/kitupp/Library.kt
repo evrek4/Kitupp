@@ -9,6 +9,8 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.widget.Toast
+import coil.ImageLoader
+import coil.ImageLoaderFactory
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -16,11 +18,15 @@ import java.io.InputStream
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 
-class App : Application() {
+class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         Library.init(this)
     }
+
+    // Kapak resimleri de aynı engel aşan bağlantıdan insin
+    override fun newImageLoader(): ImageLoader =
+        ImageLoader.Builder(this).okHttpClient { Net.client }.build()
 }
 
 data class Book(

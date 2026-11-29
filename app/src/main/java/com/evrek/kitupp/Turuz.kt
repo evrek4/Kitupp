@@ -56,12 +56,7 @@ object Turuz {
         "El Bilimi Dergisi" to 27,
     )
 
-    val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .build()
+    val client: OkHttpClient get() = Net.client
 
     fun listUrl(category: Int?, page: Int): String = when {
         category == null && page <= 1 -> "$BASE/"
