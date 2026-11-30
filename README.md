@@ -1,6 +1,6 @@
 # Varak
 
-A simple, clean e-book reader for Android. *Varak* means "leaf / page of a book" in Ottoman Turkish, Arabic and Persian.
+A simple, clean e-book reader for Android, by **Hare Labs**. *Varak* means "leaf / page of a book" in Ottoman Turkish, Arabic and Persian.
 
 ## Features
 - **My books:** Add PDF, EPUB and TXT files from your phone (one by one or by scanning a folder). Covers are extracted automatically; progress and last position are saved.

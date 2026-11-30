@@ -7,6 +7,7 @@ _30 Kasım 2026 · güncel derleme için Releases sayfasına bakın_
 
 - **Repo:** https://github.com/evrek4/Kitupp
 - **Sabit APK linki:** https://github.com/evrek4/Kitupp/releases/latest/download/Varak.apk
+- **Yayıncı (Play'deki geliştirici adı):** Hare Labs. Hesap şu an kişisel; satış planı ciddileşirse yazılım için ayrı bir limited şirket kurulup uygulamalar resmi devir işlemiyle o şirketin hesabına aktarılacak (63 Mühendislik kullanılmayacak).
 - **Durum:** Bütün özellikler çalışıyor; uygulama Play Store'a yüklenmeye hazır.
 
 ## 2. Teknik özet
@@ -48,7 +49,7 @@ Gereken her şey `store/` klasöründe:
 - **Gizlilik politikası linki:** https://github.com/evrek4/Kitupp/blob/main/PRIVACY.md
 
 Adımlar:
-1. Play Console'da yeni uygulama oluşturun; ad **Varak**, ücretsiz.
+1. Play Console'da geliştirici adını **Hare Labs** yapın. Sonra yeni uygulama oluşturun; ad **Varak**, ücretsiz.
 2. Son sürümdeki `Varak.aab`'yi yükleyin.
 3. Mağaza metinlerini ve görselleri `LISTING.md`'den doldurun.
 4. **Eksik:** En az 2 telefon ekran görüntüsü (kitaplık ve okuma ekranı).

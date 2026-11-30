@@ -2,7 +2,7 @@
 
 _Last updated: 30 November 2026_
 
-Varak is a free e-book reader. It does not require an account and does not collect, store or sell any personal data.
+Varak is a free e-book reader made by Hare Labs. It does not require an account and does not collect, store or sell any personal data.
 
 ## What stays on your device
 - The books you add, your reading positions, notes, saved books and settings are stored only on your device.

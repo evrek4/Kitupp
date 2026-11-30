@@ -2,6 +2,7 @@
 
 ## App details
 - **App name:** Varak
+- **Developer name (Play Console → Developer account → About you):** Hare Labs
 - **Package:** com.evrek.kitupp (permanent; kept so existing installs keep their books and notes)
 - **Category:** Books & Reference
 - **Price:** Free, no ads, no in-app purchases
