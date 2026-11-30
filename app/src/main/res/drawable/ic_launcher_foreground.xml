@@ -1,6 +1,15 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFF4E6" android:pathData="M30,38c8,-3 16,-3 23,2v34c-7,-5 -15,-5 -23,-2z"/>
-    <path android:fillColor="#FFE2C4" android:pathData="M78,38c-8,-3 -16,-3 -23,2v34c7,-5 15,-5 23,-2z"/>
-    <path android:fillColor="#9A4A1E" android:pathData="M35,47h13v2h-13zM35,53h13v2h-13zM35,59h10v2h-10zM60,47h13v2h-13zM60,53h13v2h-13zM60,59h10v2h-10z"/>
+    <!-- Varak: açık kitabın yelpaze gibi açılan sayfaları V harfini oluşturur -->
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.84" android:scaleY="0.84">
+        <path android:fillColor="#5E2A0E" android:pathData="M15,44 L54,88 L93,44 L89,41 L54,80 L19,41 Z"/>
+        <path android:fillColor="#E8A877" android:pathData="M19,40 Q24,35.5 29.5,37 L54,82 Z"/>
+        <path android:fillColor="#E8A877" android:pathData="M89,40 Q84,35.5 78.5,37 L54,82 Z"/>
+        <path android:fillColor="#F6C9A0" android:pathData="M22.5,34 Q28.5,29.5 35,31.5 L54,82 Z"/>
+        <path android:fillColor="#F6C9A0" android:pathData="M85.5,34 Q79.5,29.5 73,31.5 L54,82 Z"/>
+        <path android:fillColor="#FFF4E6" android:pathData="M27,28.5 Q35,23.5 44,27.5 L54,82 Z"/>
+        <path android:fillColor="#FFF4E6" android:pathData="M81,28.5 Q73,23.5 64,27.5 L54,82 Z"/>
+        <path android:strokeColor="#C98A5E" android:strokeWidth="1.3" android:strokeLineCap="round"
+            android:pathData="M32,35 L42,33.5 M34.5,41 L42.5,40 M37,47 L43.5,46.3 M76,35 L66,33.5 M73.5,41 L65.5,40 M71,47 L64.5,46.3"/>
+    </group>
 </vector>

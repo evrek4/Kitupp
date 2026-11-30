@@ -79,7 +79,7 @@ GİZLİLİK
 - Category: Reference, News, or Educational
 - No violence, sexual content, gambling, user-generated sharing or location. Note: the app can search public libraries (Internet Archive), whose catalogue is user-uploaded; answer "Yes" to "unrestricted internet access" if asked.
 
-## Graphics still needed
-- App icon 512×512 PNG
-- Feature graphic 1024×500
-- At least 2 phone screenshots
+## Graphics
+- App icon 512×512: `store/icon-512.png` (source: `store/icon.svg`)
+- Feature graphic 1024×500: `store/feature-1024x500.png`
+- Still needed: at least 2 phone screenshots
