@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 160" width="1200" height="320"><rect width="600" height="160" fill="#FFFFFF"/>
+<g transform="translate(4 8) scale(1.2)"><g stroke="#FF8A3D" stroke-width="4" stroke-linecap="round" opacity="0.9">
+ <path d="M14,52 L26,52"/><path d="M10,64 L24,64"/><path d="M16,76 L26,76"/></g>
+<g fill="#23205A">
+ <path d="M38,96 L38,58 C38,44 36,30 42,20 C46,14 52,16 52,24 C53,36 50,48 50,58 L50,96 Z"/>
+ <path d="M70,96 L70,58 C70,44 70,32 77,22 C81,16 87,18 86,26 C85,38 82,48 82,58 L82,96 Z"/>
+ <rect x="44" y="60" width="32" height="11" rx="2"/></g>
+<g fill="#FF8A3D">
+ <path d="M42.5,44 C42,34 43,27 45.5,23 C47.5,21 48.5,23 48.3,27 C48,34 46.8,40 46.5,44 Z"/>
+ <path d="M74.5,44 C74.6,36 75.6,29 78.6,25 C80.6,23 82,24 81.6,28 C81,35 79.5,40 78.6,44 Z"/></g></g>
+<text x="132" y="100" xml:space="preserve" font-family="Inter" font-weight="800" font-size="64" fill="#23205A" letter-spacing="-1.5">Hare<tspan fill="#FF8A3D" font-weight="500"> Labs</tspan></text>
+</svg>
