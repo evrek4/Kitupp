@@ -71,7 +71,7 @@ class LibraryFragment : Fragment() {
             when (it.itemId) {
                 R.id.action_sort -> { chooseSort(); true }
                 R.id.action_folder -> { pickFolder.launch(null); true }
-                R.id.action_relay -> { RelayDialog.show(requireContext()) {}; true }
+                R.id.action_relay -> { AboutDialog.show(requireContext()) { (activity as? MainActivity)?.updateTabs() }; true }
                 else -> false
             }
         }
@@ -139,8 +139,8 @@ class LibraryFragment : Fragment() {
         empty.visibility = if (isEmpty) View.VISIBLE else View.GONE
         v.findViewById<TextView>(R.id.emptyTitle).text = if (showSaved) "Kaydedilen kitap yok" else "Henüz kitap yok"
         v.findViewById<TextView>(R.id.emptyText).text = if (showSaved)
-            "Turuz veya Arşiv'de bir kitaba basılı tutarak ya da kitap sayfasındaki 🔖 düğmesiyle indirmeden kaydedebilirsin."
-        else "Telefondaki PDF, EPUB ve TXT dosyalarını ekle ya da Turuz'dan ücretsiz kitap indir."
+            "Keşfet'te bir kitaba basılı tutarak ya da kitap sayfasındaki 🔖 düğmesiyle indirmeden kaydedebilirsin."
+        else "Telefondaki PDF, EPUB ve TXT dosyalarını ekle ya da Keşfet'ten ücretsiz kitap indir."
         v.findViewById<View>(R.id.emptyAdd).visibility = if (showSaved) View.GONE else View.VISIBLE
     }
 
@@ -166,7 +166,7 @@ class LibraryFragment : Fragment() {
             val b = items[position]
             h.title.text = b.title
             h.sub.text = b.sourceName + if (b.creator.isNotEmpty()) " · " + b.creator else ""
-            h.badge.text = if (b.source == "turuz") "TURUZ" else "ARŞİV"
+            h.badge.text = when (b.source) { "turuz" -> "TURUZ"; "gutenberg" -> "GUTENBERG"; else -> "ARCHIVE" }
             h.badge.visibility = View.VISIBLE
             h.progress.visibility = View.INVISIBLE
             h.coverTitle.text = b.title
@@ -182,6 +182,11 @@ class LibraryFragment : Fragment() {
                     val existing = Library.findBySource(b.ref)
                     if (existing != null) it.context.openBook(existing)
                     else BookDetailSheet.newInstance(b.turuzItem()).show(childFragmentManager, "detail")
+                } else if (b.source == "gutenberg") {
+                    val gb = b.gutenbergBook()
+                    val have = Library.findBySource(gb.epubUrl)
+                    if (have != null) it.context.openBook(have)
+                    else GutenbergSheet.newInstance(gb).show(childFragmentManager, "gb")
                 } else ArchiveSheet.newInstance(b.archiveItem()).show(childFragmentManager, "ia")
             }
             h.itemView.setOnLongClickListener {

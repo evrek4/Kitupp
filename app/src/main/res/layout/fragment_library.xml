@@ -35,7 +35,7 @@
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginTop="6dp" android:gravity="center" android:alpha="0.7"
                     android:id="@+id/emptyText"
-                    android:text="Telefondaki PDF, EPUB ve TXT dosyalarını ekle ya da Turuz'dan ücretsiz kitap indir." />
+                    android:text="Telefondaki PDF, EPUB ve TXT dosyalarını ekle ya da Keşfet'ten ücretsiz kitap indir." />
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/emptyAdd"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -44,7 +44,7 @@
                     android:id="@+id/emptyTuruz"
                     style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="Turuz'a göz at" />
+                    android:text="Keşfet'e göz at" />
             </LinearLayout>
         </FrameLayout>
     </LinearLayout>

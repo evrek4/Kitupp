@@ -25,7 +25,8 @@ class App : Application(), ImageLoaderFactory {
         Notes.init(this)
         Saved.init(this)
         TuruzHeaders.workerUrl = Prefs.str(this, "worker_url") ?: Prefs.str(this, "worker_default")
-        TuruzHeaders.gasUrl = Prefs.str(this, "gas_url") ?: Prefs.str(this, "gas_default") ?: TuruzHeaders.GAS_DEFAULT
+        Prefs.setStr(this, "gas_default", null)
+        TuruzHeaders.gasUrl = if (Prefs.bool(this, "turuz_on")) Prefs.str(this, "gas_url") else null
         // Ortak aktarıcı adresi repodan okunur; kullanıcı kendi adresini girmediyse o kullanılır
         val app = this
         Thread {
@@ -37,18 +38,6 @@ class App : Application(), ImageLoaderFactory {
                     if (r.isSuccessful && u.startsWith("https://") && u.endsWith(".workers.dev")) {
                         Prefs.setStr(app, "worker_default", u)
                         if (Prefs.str(app, "worker_url") == null) TuruzHeaders.workerUrl = u
-                    }
-                }
-            } catch (_: Exception) {
-            }
-            try {
-                val req = okhttp3.Request.Builder()
-                    .url("https://raw.githubusercontent.com/evrek4/Kitupp/main/worker/gas.txt").build()
-                Net.client.newCall(req).execute().use { r ->
-                    val u = r.body?.string()?.trim().orEmpty()
-                    if (r.isSuccessful && u.startsWith("https://script.google.com/")) {
-                        Prefs.setStr(app, "gas_default", u)
-                        if (Prefs.str(app, "gas_url") == null) TuruzHeaders.gasUrl = u
                     }
                 }
             } catch (_: Exception) {

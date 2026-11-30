@@ -228,8 +228,7 @@ class TuruzHeaders : Interceptor {
         @Volatile var workerUrl: String? = null
         @Volatile var archiveViaRelay = false
         /** Google Apps Script aktarıcısı (PDF ve resimler için; yanıt base64) */
-        const val GAS_DEFAULT = "https://script.google.com/macros/s/AKfycbwzipbDujvwlM_3OVZ0_Rxc2R58YuI1hy2L9p_o6vwU4s6m9Uyc5Pl2UswIdJO7asLv/exec"
-        @Volatile var gasUrl: String? = GAS_DEFAULT
+        @Volatile var gasUrl: String? = null
         val modeNames = listOf("doğrudan", "Cloudflare aktarıcı", "aktarıcı A", "aktarıcı B", "Google çeviri", "Google aktarıcı")
 
         val browser: Map<String, String> = mapOf(

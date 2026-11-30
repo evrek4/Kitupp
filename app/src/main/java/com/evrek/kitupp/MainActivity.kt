@@ -43,7 +43,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun goTuruz() {
-        nav.selectedItemId = R.id.nav_turuz
+        nav.selectedItemId = R.id.nav_archive
+    }
+
+    /** Turuz sekmesi yalnızca kişisel aktarıcı tanımlıysa görünür */
+    fun updateTabs() {
+        val on = Prefs.bool(this, "turuz_on") && Prefs.str(this, "gas_url") != null
+        nav.menu.findItem(R.id.nav_turuz).isVisible = on
+        if (!on && nav.selectedItemId == R.id.nav_turuz) nav.selectedItemId = R.id.nav_library
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateTabs()
     }
 
     private fun show(tag: String) {
@@ -56,7 +68,7 @@ class MainActivity : AppCompatActivity() {
                     val nf: Fragment = when (t) {
                         "turuz" -> TuruzFragment()
                         "notes" -> NotesFragment.newInstance(null)
-                        "archive" -> ArchiveFragment()
+                        "archive" -> DiscoverFragment()
                         else -> LibraryFragment()
                     }
                     tx.add(R.id.container, nf, t)

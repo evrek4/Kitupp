@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/nav_library" android:icon="@drawable/ic_book" android:title="Kitaplığım" />
-    <item android:id="@+id/nav_turuz" android:icon="@drawable/ic_explore" android:title="Turuz" />
-    <item android:id="@+id/nav_archive" android:icon="@drawable/ic_archive" android:title="Arşiv" />
+    <item android:id="@+id/nav_turuz" android:icon="@drawable/ic_archive" android:title="Turuz" android:visible="false" />
+    <item android:id="@+id/nav_archive" android:icon="@drawable/ic_explore" android:title="Keşfet" />
     <item android:id="@+id/nav_notes" android:icon="@drawable/ic_star" android:title="Notlar" />
 </menu>
