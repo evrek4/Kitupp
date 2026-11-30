@@ -52,16 +52,6 @@ data class GutenbergBook(
 }
 
 object Gutenberg {
-    val languages: List<Pair<String, String?>> = listOf(
-        "En popüler" to null,
-        "İngilizce" to "en",
-        "Fransızca" to "fr",
-        "Almanca" to "de",
-        "İspanyolca" to "es",
-        "İtalyanca" to "it",
-        "Rusça" to "ru",
-        "Arapça" to "ar",
-    )
 
     fun search(query: String?, lang: String?, page: Int): List<GutenbergBook> {
         val sb = StringBuilder("https://gutendex.com/books/?page=$page")
@@ -150,7 +140,7 @@ class GutenbergFragment : Fragment() {
         refresh = view.findViewById(R.id.refresh)
         status = view.findViewById(R.id.status)
         statusText = view.findViewById(R.id.statusText)
-        view.findViewById<TextInputLayout>(R.id.searchBox).hint = "Gutenberg'de kitap, yazar ara"
+        view.findViewById<TextInputLayout>(R.id.searchBox).hint = t(R.string.search_gb)
         view.findViewById<View>(R.id.relay).visibility = View.GONE
 
         val span = (resources.displayMetrics.widthPixels / resources.displayMetrics.density / 120).toInt().coerceIn(3, 8)
@@ -166,20 +156,7 @@ class GutenbergFragment : Fragment() {
         view.findViewById<Button>(R.id.retry).setOnClickListener { load(adapter.items.isEmpty()) }
 
         val chips = view.findViewById<ChipGroup>(R.id.chips)
-        Gutenberg.languages.forEachIndexed { i, (name, code) ->
-            val chip = Chip(requireContext()).apply {
-                text = name
-                isCheckable = true
-                isCheckedIconVisible = false
-                this.id = View.generateViewId()
-                setOnClickListener {
-                    isChecked = true
-                    if (lang != code) { lang = code; load(true) }
-                }
-            }
-            chips.addView(chip)
-            if (i == 0) chips.check(chip.id)
-        }
+        Langs.setupChips(requireContext(), chips, lang) { code -> if (lang != code) { lang = code; load(true) } }
         val search = view.findViewById<TextInputEditText>(R.id.search)
         search.setOnEditorActionListener { v, actionId, event ->
             val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
@@ -224,10 +201,10 @@ class GutenbergFragment : Fragment() {
                 page++
                 adapter.items = adapter.items + fresh
                 adapter.notifyDataSetChanged()
-                if (adapter.items.isEmpty()) showStatus(if (q != null) "\"$q\" için sonuç bulunamadı." else "Kitap bulunamadı.", false)
+                if (adapter.items.isEmpty()) showStatus(if (q != null) t(R.string.no_results_q, q) else t(R.string.no_books), false)
             }.onFailure { e ->
-                if (adapter.items.isEmpty()) showStatus("Project Gutenberg'e bağlanılamadı.\n(${e.javaClass.simpleName}: ${e.message?.take(120)})", true)
-                else requireContext().toast("Daha fazla yüklenemedi")
+                if (adapter.items.isEmpty()) showStatus(t(R.string.connect_failed, "Project Gutenberg", "${e.javaClass.simpleName}: ${e.message?.take(120)}"), true)
+                else requireContext().toast(t(R.string.load_more_failed))
             }
         }
     }
@@ -265,7 +242,7 @@ class GutenbergFragment : Fragment() {
             h.cover.load(b.cover) { crossfade(true); listener(onError = { _, _ -> h.coverTitle.visibility = View.VISIBLE }) }
             val pct = Downloads.progress.value[b.epubUrl]
             when {
-                pct != null -> { h.badge.visibility = View.VISIBLE; h.badge.text = if (pct >= 0) "%$pct" else "İniyor" }
+                pct != null -> { h.badge.visibility = View.VISIBLE; h.badge.text = if (pct >= 0) "%$pct" else t(R.string.badge_downloading) }
                 Library.findBySource(b.epubUrl) != null -> { h.badge.visibility = View.VISIBLE; h.badge.text = "✓" }
                 Saved.has("gb:" + b.id) -> { h.badge.visibility = View.VISIBLE; h.badge.text = "🔖" }
                 else -> h.badge.visibility = View.GONE
@@ -312,7 +289,7 @@ class GutenbergSheet : BottomSheetDialogFragment() {
         col.addView(TextView(ctx).apply { text = b.title; textSize = 17f; setTypeface(typeface, Typeface.BOLD) })
         col.addView(TextView(ctx).apply { text = b.author; alpha = 0.75f; setPadding(0, dp(6), 0, 0) })
         col.addView(TextView(ctx).apply {
-            text = "Project Gutenberg · telif süresi dolmuş, serbest kitap"
+            text = t(R.string.gb_free)
             textSize = 12f; alpha = 0.6f; setPadding(0, dp(6), 0, 0)
         })
         head.addView(cover); head.addView(col)
@@ -324,7 +301,7 @@ class GutenbergSheet : BottomSheetDialogFragment() {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
         }
         val web = MaterialButton(ctx, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
-            text = "gutenberg.org'da aç"
+            text = t(R.string.open_on, "gutenberg.org")
             setOnClickListener { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(b.pageUrl))) } catch (_: Exception) {} }
         }
         root.addView(action); root.addView(save); root.addView(web)
@@ -333,16 +310,16 @@ class GutenbergSheet : BottomSheetDialogFragment() {
             val have = Library.findBySource(b.epubUrl)
             val pct = Downloads.progress.value[b.epubUrl]
             when {
-                have != null -> { action.isEnabled = true; action.text = "Oku"; action.setOnClickListener { requireContext().openBook(have); dismiss() } }
-                pct != null -> { action.isEnabled = false; action.text = if (pct >= 0) "İndiriliyor… %$pct" else "İndiriliyor…" }
+                have != null -> { action.isEnabled = true; action.text = t(R.string.book_read); action.setOnClickListener { requireContext().openBook(have); dismiss() } }
+                pct != null -> { action.isEnabled = false; action.text = if (pct >= 0) t(R.string.downloading_pct, pct) else t(R.string.downloading) }
                 else -> {
-                    action.isEnabled = true; action.text = "EPUB indir ve oku"
+                    action.isEnabled = true; action.text = t(R.string.epub_download)
                     action.setOnClickListener {
                         Downloads.start(requireContext(), b.epubUrl, b.title, b.author, b.epubUrl, "epub", b.pageUrl); render()
                     }
                 }
             }
-            save.text = if (Saved.has("gb:" + b.id)) "🔖 Kaydedildi (kaldır)" else "🔖 İndirmeden kaydet"
+            save.text = if (Saved.has("gb:" + b.id)) t(R.string.saved_remove_btn) else t(R.string.save_remote)
         }
         save.setOnClickListener { requireContext().toggleSaved(SavedBook.of(b)); render() }
         render()

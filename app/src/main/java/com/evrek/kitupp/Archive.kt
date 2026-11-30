@@ -44,16 +44,6 @@ data class ArchiveDetail(
 /** archive.org (Internet Archive) üzerinden ücretsiz, indirilebilir kitaplar */
 object Archive {
 
-    val languages: List<Pair<String, String?>> = listOf(
-        "Türkçe" to "tur OR Turkish OR Türkçe",
-        "Kürtçe" to "kur OR kmr OR ckb OR Kurdish OR Kurmanji OR Kurdî OR Kurdi",
-        "Osmanlıca" to "ota OR \"Ottoman Turkish\" OR Osmanlıca",
-        "Azerice" to "aze OR azb OR Azerbaijani",
-        "Arapça" to "ara OR Arabic",
-        "Farsça" to "per OR fas OR Persian",
-        "İngilizce" to "eng OR English",
-        "Tüm diller" to null,
-    )
 
     fun searchUrl(query: String?, lang: String?, page: Int): String {
         val parts = ArrayList<String>()
@@ -116,12 +106,12 @@ object Archive {
             files.add(ArchiveFile(name, kind, f.optString("size").toLongOrNull() ?: 0L, url))
         }
         val info = ArrayList<Pair<String, String>>()
-        str(md, "creator").takeIf { it.isNotEmpty() }?.let { info.add("Yazar" to it) }
-        str(md, "date").ifEmpty { str(md, "year") }.takeIf { it.isNotEmpty() }?.let { info.add("Tarih" to it) }
-        str(md, "language").takeIf { it.isNotEmpty() }?.let { info.add("Dil" to it) }
-        str(md, "publisher").takeIf { it.isNotEmpty() }?.let { info.add("Yayınevi" to it) }
+        str(md, "creator").takeIf { it.isNotEmpty() }?.let { info.add(t(R.string.info_author) to it) }
+        str(md, "date").ifEmpty { str(md, "year") }.takeIf { it.isNotEmpty() }?.let { info.add(t(R.string.info_date) to it) }
+        str(md, "language").takeIf { it.isNotEmpty() }?.let { info.add(t(R.string.info_language) to it) }
+        str(md, "publisher").takeIf { it.isNotEmpty() }?.let { info.add(t(R.string.info_publisher) to it) }
         val desc = str(md, "description").replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
-        if (desc.isNotEmpty() && desc != str(md, "title")) info.add("Açıklama" to desc.take(300))
+        if (desc.isNotEmpty() && desc != str(md, "title")) info.add(t(R.string.info_description) to desc.take(300))
         return ArchiveDetail(str(md, "title").ifEmpty { item.title }, str(md, "creator"), info, files)
     }
 

@@ -104,7 +104,7 @@ class MainActivity : AppCompatActivity() {
                     null
                 }
             }
-            if (book != null) openBook(book) else toast("Bu dosya açılamadı")
+            if (book != null) openBook(book) else toast(t(R.string.open_failed))
         }
     }
 }

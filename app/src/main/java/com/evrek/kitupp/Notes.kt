@@ -38,8 +38,9 @@ data class Note(
     val format: String,
     val createdAt: Long = System.currentTimeMillis(),
 ) {
-    fun place(): String = if (format == "pdf") "Sayfa ${position + 1}"
-    else "${if (format == "epub") "Bölüm" else "Kısım"} ${position + 1}" + if (scroll > 0.01f) " · %${(scroll * 100).toInt()}" else ""
+    fun place(): String = if (format == "pdf") t(R.string.place_page, position + 1)
+    else (if (format == "epub") t(R.string.place_chapter, position + 1) else t(R.string.place_part, position + 1)) +
+        if (scroll > 0.01f) " · " + (scroll * 100).toInt() + "%" else ""
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("bookId", bookId); put("bookTitle", bookTitle); put("text", text)
@@ -143,7 +144,7 @@ fun Context.shareText(text: String, title: String = "Notlar") {
 
 fun Context.copyText(text: String) {
     getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Not", text))
-    toast("Kopyalandı")
+    toast(t(R.string.copied))
 }
 
 /** Not listesi: bookId verilirse tek kitabın, verilmezse bütün kitapların notları. */
@@ -173,7 +174,7 @@ class NotesFragment : Fragment() {
         val toolbar = view.findViewById<MaterialToolbar>(R.id.toolbar)
         val id = bookId
         if (id != null) {
-            toolbar.title = "Notlar"
+            toolbar.title = t(R.string.nav_notes)
             toolbar.subtitle = Library.get(id)?.title
             toolbar.setNavigationIcon(R.drawable.ic_back)
             toolbar.setNavigationOnClickListener { activity?.finish() }
@@ -181,8 +182,8 @@ class NotesFragment : Fragment() {
         toolbar.inflateMenu(R.menu.notes)
         toolbar.setOnMenuItemClickListener {
             if (it.itemId == R.id.action_share_all) {
-                if (adapter.items.isEmpty()) requireContext().toast("Paylaşılacak not yok")
-                else requireContext().shareText(Notes.asText(adapter.items))
+                if (adapter.items.isEmpty()) requireContext().toast(t(R.string.no_notes_to_share))
+                else requireContext().shareText(Notes.asText(adapter.items), t(R.string.share_notes))
                 true
             } else false
         }
@@ -218,7 +219,7 @@ class NotesFragment : Fragment() {
         }
         val book = Library.get(n.bookId)
         if (book == null) {
-            requireContext().toast("Bu kitap artık kitaplıkta yok")
+            requireContext().toast(t(R.string.book_gone))
             return
         }
         val cls = if (book.format == "pdf") PdfReaderActivity::class.java else TextReaderActivity::class.java
@@ -229,11 +230,11 @@ class NotesFragment : Fragment() {
     private fun options(n: Note) {
         val share = "⭐ ${n.text}\n— ${n.bookTitle}, ${n.place()}"
         MaterialAlertDialogBuilder(requireContext())
-            .setItems(arrayOf("Okumaya git", "Kopyala", "Paylaş", "Sil")) { _, which ->
+            .setItems(arrayOf(t(R.string.note_go), t(R.string.copy), t(R.string.share), t(R.string.delete))) { _, which ->
                 when (which) {
                     0 -> open(n)
                     1 -> requireContext().copyText(n.text)
-                    2 -> requireContext().shareText(share, "Not")
+                    2 -> requireContext().shareText(share, t(R.string.share))
                     3 -> Notes.remove(n)
                 }
             }.show()
@@ -242,7 +243,7 @@ class NotesFragment : Fragment() {
     inner class NoteAdapter : RecyclerView.Adapter<NoteAdapter.H>() {
         var items: List<Note> = emptyList()
         var showHeaders = true
-        private val fmt = SimpleDateFormat("d MMM yyyy", Locale("tr"))
+        private val fmt = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
 
         inner class H(v: View) : RecyclerView.ViewHolder(v) {
             val header: TextView = v.findViewById(R.id.header)

@@ -51,7 +51,7 @@
                 android:id="@+id/retry"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="12dp" android:text="Tekrar dene" />
+                android:layout_marginTop="12dp" android:text="@string/retry" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/relay"
                 style="@style/Widget.Material3.Button.TextButton"

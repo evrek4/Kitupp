@@ -46,7 +46,8 @@ class ArchiveFragment : Fragment() {
     private lateinit var search: TextInputEditText
     private val adapter = ItemAdapter()
 
-    private var lang: String? = Archive.languages[0].second
+    /** ISO dil kodu; null = tüm diller. Varsayılan: telefonun dili (İngilizce ise tüm diller) */
+    private var lang: String? = Langs.device().takeIf { it != "en" }
     private var query: String? = null
     private var page = 1
     private var loading = false
@@ -62,7 +63,7 @@ class ArchiveFragment : Fragment() {
         status = view.findViewById(R.id.status)
         statusText = view.findViewById(R.id.statusText)
         search = view.findViewById(R.id.search)
-        view.findViewById<TextInputLayout>(R.id.searchBox).hint = "archive.org'da kitap, yazar ara"
+        view.findViewById<TextInputLayout>(R.id.searchBox).hint = t(R.string.search_ia)
 
         val span = (resources.displayMetrics.widthPixels / resources.displayMetrics.density / 120).toInt().coerceIn(3, 8)
         val lm = GridLayoutManager(requireContext(), span)
@@ -78,20 +79,7 @@ class ArchiveFragment : Fragment() {
         view.findViewById<Button>(R.id.relay).setOnClickListener { RelayDialog.show(requireContext()) { load(true) } }
 
         val chips = view.findViewById<ChipGroup>(R.id.chips)
-        Archive.languages.forEachIndexed { i, (name, code) ->
-            val chip = Chip(requireContext()).apply {
-                text = name
-                isCheckable = true
-                isCheckedIconVisible = false
-                this.id = View.generateViewId()
-                setOnClickListener {
-                    isChecked = true
-                    if (lang != code) { lang = code; load(true) }
-                }
-            }
-            chips.addView(chip)
-            if (i == 0) chips.check(chip.id)
-        }
+        Langs.setupChips(requireContext(), chips, lang) { code -> if (lang != code) { lang = code; load(true) } }
 
         search.setOnEditorActionListener { v, actionId, event ->
             val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
@@ -131,7 +119,7 @@ class ArchiveFragment : Fragment() {
         }
         status.visibility = View.GONE
         viewLifecycleOwner.lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { Archive.search(q, l, p) } }
+            val result = withContext(Dispatchers.IO) { runCatching { Archive.search(q, l?.let { Langs.archiveQuery(it) }, p) } }
             if (gen != generation) return@launch
             loading = false
             refresh.isRefreshing = false
@@ -142,10 +130,10 @@ class ArchiveFragment : Fragment() {
                 page++
                 adapter.items = adapter.items + fresh
                 adapter.notifyDataSetChanged()
-                if (adapter.items.isEmpty()) showStatus(if (q != null) "\"$q\" için sonuç bulunamadı." else "Kitap bulunamadı.", false)
+                if (adapter.items.isEmpty()) showStatus(if (q != null) t(R.string.no_results_q, q) else t(R.string.no_books), false)
             }.onFailure { e ->
-                if (adapter.items.isEmpty()) showStatus("archive.org'a bağlanılamadı.\n(${e.javaClass.simpleName}: ${e.message?.take(120)})", true)
-                else requireContext().toast("Daha fazla yüklenemedi")
+                if (adapter.items.isEmpty()) showStatus(t(R.string.connect_failed, "archive.org", "${e.javaClass.simpleName}: ${e.message?.take(120)}"), true)
+                else requireContext().toast(t(R.string.load_more_failed))
             }
         }
     }
@@ -154,7 +142,7 @@ class ArchiveFragment : Fragment() {
         status.visibility = View.VISIBLE
         statusText.text = msg
         view?.findViewById<View>(R.id.retry)?.visibility = if (retry) View.VISIBLE else View.GONE
-        view?.findViewById<View>(R.id.relay)?.visibility = if (retry) View.VISIBLE else View.GONE
+        view?.findViewById<View>(R.id.relay)?.visibility = View.GONE
     }
 
     inner class ItemAdapter : RecyclerView.Adapter<ItemAdapter.H>() {
@@ -191,7 +179,7 @@ class ArchiveFragment : Fragment() {
             when {
                 pct != null -> {
                     h.badge.visibility = View.VISIBLE
-                    h.badge.text = if (pct >= 0) "%$pct" else "İniyor"
+                    h.badge.text = if (pct >= 0) "%$pct" else t(R.string.badge_downloading)
                     h.progress.visibility = View.VISIBLE
                     h.progress.progress = pct.coerceAtLeast(0)
                 }
@@ -283,7 +271,7 @@ class ArchiveSheet : BottomSheetDialogFragment() {
         }
         root.addView(filesBox)
         val web = MaterialButton(ctx, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
-            text = "archive.org'da aç"
+            text = t(R.string.open_on, "archive.org")
             setOnClickListener {
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.pageUrl))) } catch (_: Exception) {}
             }
@@ -303,7 +291,7 @@ class ArchiveSheet : BottomSheetDialogFragment() {
         view.findViewWithTag<ImageView>("cover").load(item.cover)
         info.text = listOf(item.creator, item.year).filter { it.isNotEmpty() }.joinToString(" · ")
         val save = view.findViewWithTag<MaterialButton>("save")
-        fun saveLabel() { save.text = if (Saved.has("ia:" + item.id)) "🔖 Kaydedildi (kaldır)" else "🔖 İndirmeden kaydet" }
+        fun saveLabel() { save.text = if (Saved.has("ia:" + item.id)) t(R.string.saved_remove_btn) else t(R.string.save_remote) }
         saveLabel()
         save.setOnClickListener { requireContext().toggleSaved(SavedBook.of(item)); saveLabel() }
 
@@ -316,7 +304,7 @@ class ArchiveSheet : BottomSheetDialogFragment() {
                 info.text = d.info.joinToString("\n") { (k, v) -> "$k: $v" }
                 render()
             }.onFailure {
-                info.text = "Bilgiler yüklenemedi. Bağlantını kontrol et."
+                info.text = t(R.string.info_failed)
             }
         }
         viewLifecycleOwner.lifecycleScope.launch {
@@ -347,7 +335,7 @@ class ArchiveSheet : BottomSheetDialogFragment() {
         val gs = groups(d)
         if (gs.isEmpty()) {
             filesBox.addView(TextView(ctx).apply {
-                text = "Bu kayıtta indirilebilir PDF veya EPUB yok."
+                text = t(R.string.ia_no_files)
                 alpha = 0.75f
                 setPadding(0, dp(8), 0, 0)
             })
@@ -355,7 +343,7 @@ class ArchiveSheet : BottomSheetDialogFragment() {
         }
         if (gs.size > 1) {
             filesBox.addView(TextView(ctx).apply {
-                text = "Bu kayıtta ${gs.size} kitap var. İstediğini seç:"
+                text = t(R.string.ia_many, gs.size)
                 textSize = 13f
                 setTypeface(typeface, Typeface.BOLD)
                 setPadding(0, dp(8), 0, dp(4))
@@ -375,8 +363,8 @@ class ArchiveSheet : BottomSheetDialogFragment() {
                 val have = Library.findBySource(f.key)
                 val pct = Downloads.progress.value[f.key]
                 val label = when {
-                    have != null -> "Oku (${f.format.uppercase()})"
-                    pct != null -> if (pct >= 0) "İniyor %$pct" else "İniyor…"
+                    have != null -> t(R.string.read_fmt, f.format.uppercase())
+                    pct != null -> if (pct >= 0) t(R.string.downloading_pct, pct) else t(R.string.downloading)
                     else -> "${f.format.uppercase()} ${f.sizeText}".trim()
                 }
                 val b = if (gs.size == 1) MaterialButton(ctx) else
@@ -397,6 +385,6 @@ class ArchiveSheet : BottomSheetDialogFragment() {
             row.addView(buttons)
             filesBox.addView(row)
         }
-        if (gs.size > 300) filesBox.addView(TextView(ctx).apply { text = "…ve ${gs.size - 300} kitap daha (archive.org'da aç)" })
+        if (gs.size > 300) filesBox.addView(TextView(ctx).apply { text = t(R.string.ia_more, gs.size - 300) })
     }
 }

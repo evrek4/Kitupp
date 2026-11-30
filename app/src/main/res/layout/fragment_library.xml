@@ -8,7 +8,7 @@
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent" android:layout_height="?attr/actionBarSize"
-            app:title="Kitaplığım"
+            app:title="@string/lib_title"
             app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge" />
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/tabs"
@@ -30,21 +30,21 @@
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginTop="16dp" android:gravity="center"
                     android:id="@+id/emptyTitle"
-                    android:text="Henüz kitap yok"
+                    android:text="@string/empty_books_title"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginTop="6dp" android:gravity="center" android:alpha="0.7"
                     android:id="@+id/emptyText"
-                    android:text="Telefondaki PDF, EPUB ve TXT dosyalarını ekle ya da Keşfet'ten ücretsiz kitap indir." />
+                    android:text="@string/empty_books_text" />
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/emptyAdd"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp" android:text="Telefondan ekle" />
+                    android:layout_marginTop="20dp" android:text="@string/add_from_phone" />
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/emptyTuruz"
                     style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="Keşfet'e göz at" />
+                    android:text="@string/browse_discover" />
             </LinearLayout>
         </FrameLayout>
     </LinearLayout>
@@ -53,5 +53,5 @@
         android:id="@+id/fab"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:layout_gravity="bottom|end" android:layout_margin="16dp"
-        android:text="Kitap ekle" app:icon="@drawable/ic_add" />
+        android:text="@string/add_book" app:icon="@drawable/ic_add" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

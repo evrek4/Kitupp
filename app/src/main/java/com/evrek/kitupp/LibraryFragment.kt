@@ -60,7 +60,7 @@ class LibraryFragment : Fragment() {
         val toolbar = view.findViewById<MaterialToolbar>(R.id.toolbar)
         toolbar.inflateMenu(R.menu.library)
         val search = toolbar.menu.findItem(R.id.action_search).actionView as SearchView
-        search.queryHint = "Kitaplıkta ara"
+        search.queryHint = t(R.string.search_library)
         search.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(q: String?): Boolean = true
             override fun onQueryTextChange(q: String?): Boolean {
@@ -76,8 +76,8 @@ class LibraryFragment : Fragment() {
             }
         }
         val tabs = view.findViewById<com.google.android.material.tabs.TabLayout>(R.id.tabs)
-        tabs.addTab(tabs.newTab().setText("Kitaplarım"))
-        tabs.addTab(tabs.newTab().setText("🔖 Kaydedilenler"))
+        tabs.addTab(tabs.newTab().setText(t(R.string.tab_books)))
+        tabs.addTab(tabs.newTab().setText(t(R.string.tab_saved)))
         tabs.addOnTabSelectedListener(object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab) {
                 showSaved = tab.position == 1
@@ -104,10 +104,10 @@ class LibraryFragment : Fragment() {
     }
 
     private fun chooseSort() {
-        val names = arrayOf("Son okunan", "Ada göre", "Son eklenen")
+        val names = arrayOf(t(R.string.sort_recent), t(R.string.sort_name), t(R.string.sort_added))
         val cur = Prefs.int(requireContext(), "sort", 0)
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Sırala")
+            .setTitle(t(R.string.sort))
             .setSingleChoiceItems(names, cur) { d, which ->
                 Prefs.setInt(requireContext(), "sort", which); d.dismiss(); refresh()
             }.show()
@@ -137,10 +137,10 @@ class LibraryFragment : Fragment() {
         val v = view ?: return
         val isEmpty = if (showSaved) Saved.all().isEmpty() else Library.all().isEmpty()
         empty.visibility = if (isEmpty) View.VISIBLE else View.GONE
-        v.findViewById<TextView>(R.id.emptyTitle).text = if (showSaved) "Kaydedilen kitap yok" else "Henüz kitap yok"
+        v.findViewById<TextView>(R.id.emptyTitle).text = if (showSaved) t(R.string.empty_saved_title) else t(R.string.empty_books_title)
         v.findViewById<TextView>(R.id.emptyText).text = if (showSaved)
-            "Keşfet'te bir kitaba basılı tutarak ya da kitap sayfasındaki 🔖 düğmesiyle indirmeden kaydedebilirsin."
-        else "Telefondaki PDF, EPUB ve TXT dosyalarını ekle ya da Keşfet'ten ücretsiz kitap indir."
+            t(R.string.empty_saved_text)
+        else t(R.string.empty_books_text)
         v.findViewById<View>(R.id.emptyAdd).visibility = if (showSaved) View.GONE else View.VISIBLE
     }
 
@@ -192,7 +192,7 @@ class LibraryFragment : Fragment() {
             h.itemView.setOnLongClickListener {
                 MaterialAlertDialogBuilder(requireContext())
                     .setTitle(b.title)
-                    .setItems(arrayOf("Aç", "Kaydedilenlerden çıkar")) { _, which ->
+                    .setItems(arrayOf(t(R.string.open), t(R.string.saved_remove))) { _, which ->
                         if (which == 0) h.itemView.performClick() else Saved.remove(b.key)
                     }.show()
                 true
@@ -217,9 +217,9 @@ class LibraryFragment : Fragment() {
             }
             val (n, books) = added
             when {
-                books.isEmpty() -> ctx.toast("Desteklenen dosya bulunamadı (PDF, EPUB, TXT)")
+                books.isEmpty() -> ctx.toast(t(R.string.no_supported_files))
                 books.size == 1 -> Library.get(books[0].id)?.let { requireContext().openBook(it) }
-                else -> ctx.toast("$n kitap eklendi")
+                else -> ctx.toast(t(R.string.books_added, n))
             }
         }
     }
@@ -230,7 +230,7 @@ class LibraryFragment : Fragment() {
             ctx.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (_: Exception) {
         }
-        ctx.toast("Klasör taranıyor…")
+        ctx.toast(t(R.string.scanning_folder))
         lifecycleScope.launch {
             val n = withContext(Dispatchers.IO) {
                 val found = ArrayList<Book>()
@@ -250,7 +250,7 @@ class LibraryFragment : Fragment() {
                 }
                 Library.addAll(found)
             }
-            ctx.toast(if (n > 0) "$n kitap eklendi" else "Yeni kitap bulunamadı")
+            ctx.toast(if (n > 0) t(R.string.books_added, n) else t(R.string.no_new_books))
         }
     }
 
@@ -258,7 +258,7 @@ class LibraryFragment : Fragment() {
         val n = Notes.count(book.id)
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(book.title)
-            .setItems(arrayOf("Oku", "Paylaş (WhatsApp vb.)", "Notlar ($n)", "Kitaplıktan kaldır")) { _, which ->
+            .setItems(arrayOf(t(R.string.book_read), t(R.string.book_share), t(R.string.book_notes, n), t(R.string.book_remove))) { _, which ->
                 when (which) {
                     0 -> requireContext().openBook(book)
                     1 -> shareBook(book)
@@ -285,7 +285,7 @@ class LibraryFragment : Fragment() {
                 }
             }
             if (uri == null) {
-                ctx.toast("Kitap dosyası okunamadı")
+                ctx.toast(t(R.string.book_file_unreadable))
                 return@launch
             }
             val mime = when (book.format) {
@@ -301,23 +301,22 @@ class LibraryFragment : Fragment() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             try {
-                startActivity(Intent.createChooser(send, "Kitabı paylaş"))
+                startActivity(Intent.createChooser(send, t(R.string.share_book)))
             } catch (_: Exception) {
-                ctx.toast("Paylaşılacak uygulama bulunamadı")
+                ctx.toast(t(R.string.share_no_app))
             }
         }
     }
 
     private fun confirmRemove(book: Book) {
         val notes = Notes.count(book.id)
-        val extra = if (notes > 0) "\n\nBu kitabın $notes notu da silinecek." else ""
-        val msg = (if (book.isLocalCopy) "Kitap ve indirilen dosya silinsin mi?"
-        else "Kitap listeden kaldırılsın mı? (Telefondaki dosya silinmez)") + extra
+        val extra = if (notes > 0) "\n\n" + t(R.string.remove_notes_extra, notes) else ""
+        val msg = (if (book.isLocalCopy) t(R.string.remove_downloaded_q) else t(R.string.remove_linked_q)) + extra
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(book.title)
             .setMessage(msg)
-            .setPositiveButton("Kaldır") { _, _ -> Library.remove(requireContext(), book) }
-            .setNegativeButton("Vazgeç", null)
+            .setPositiveButton(t(R.string.remove)) { _, _ -> Library.remove(requireContext(), book) }
+            .setNegativeButton(t(R.string.cancel), null)
             .show()
     }
 
@@ -346,8 +345,8 @@ class LibraryFragment : Fragment() {
             h.progress.progress = p
             h.progress.visibility = if (b.lastOpened > 0) View.VISIBLE else View.INVISIBLE
             h.sub.text = when {
-                b.lastOpened == 0L -> if (b.author.isNotEmpty()) b.author else "Yeni"
-                p >= 99 -> "Bitti"
+                b.lastOpened == 0L -> if (b.author.isNotEmpty()) b.author else t(R.string.badge_new)
+                p >= 99 -> t(R.string.badge_done)
                 else -> "%$p"
             }
             val coverPath = b.cover

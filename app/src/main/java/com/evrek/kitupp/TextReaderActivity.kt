@@ -61,9 +61,9 @@ class TextReaderActivity : AppCompatActivity() {
     }
 
     private val themes = listOf(
-        Triple("Açık", "#FFFFFF", "#1E1E1E"),
-        Triple("Sepya", "#F4ECD8", "#4A3B2A"),
-        Triple("Koyu", "#121212", "#D8D2C8"),
+        Triple(t(R.string.theme_light), "#FFFFFF", "#1E1E1E"),
+        Triple(t(R.string.theme_sepia), "#F4ECD8", "#4A3B2A"),
+        Triple(t(R.string.theme_dark), "#121212", "#D8D2C8"),
     )
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -94,11 +94,11 @@ class TextReaderActivity : AppCompatActivity() {
         progressText = findViewById(R.id.chapterText)
         progressText.setOnClickListener { showToc() }
         findViewById<ImageButton>(R.id.prev).apply {
-            contentDescription = "Önceki sayfa"
+            contentDescription = t(R.string.prev_page)
             setOnClickListener { page(-1) }
         }
         findViewById<ImageButton>(R.id.next).apply {
-            contentDescription = "Sonraki sayfa"
+            contentDescription = t(R.string.next_page)
             setOnClickListener { page(1) }
         }
 
@@ -158,7 +158,7 @@ class TextReaderActivity : AppCompatActivity() {
             }
             findViewById<ProgressBar>(R.id.loading).visibility = View.GONE
             if (file == null) {
-                toast("Kitap açılamadı. Dosya taşınmış veya bozuk olabilir.")
+                toast(t(R.string.book_open_failed))
                 finish()
                 return@launch
             }
@@ -217,14 +217,14 @@ class TextReaderActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun toast(msg: String) {
-            runOnUiThread { this@TextReaderActivity.toast(msg) }
+            runOnUiThread { this@TextReaderActivity.toast(t(R.string.footnote_missing)) }
         }
     }
 
     private fun updateBar() {
         val pct = (overall * 100).toInt()
         val label = toc.lastOrNull { it.second <= curSection }?.first
-        progressText.text = if (label != null) "%$pct · ${label.take(28)}" else "%$pct"
+        progressText.text = if (label != null) "$pct% · ${label.take(28)}" else "$pct%"
     }
 
     private fun save() {
@@ -301,7 +301,7 @@ class TextReaderActivity : AppCompatActivity() {
         if (!::web.isInitialized) return
         val menu = mode.menu
         if (menu.findItem(STAR_ID) == null) {
-            menu.add(Menu.NONE, STAR_ID, 0, "⭐ Nota ekle").setOnMenuItemClickListener {
+            menu.add(Menu.NONE, STAR_ID, 0, t(R.string.add_note)).setOnMenuItemClickListener {
                 saveSelection { mode.finish() }
                 true
             }
@@ -325,7 +325,7 @@ class TextReaderActivity : AppCompatActivity() {
             }
             val text = o?.optString("t").orEmpty().replace(Regex("\\s+"), " ").trim()
             if (o == null || text.isEmpty()) {
-                toast("Önce bir metin seç (basılı tut ve sürükle)")
+                toast(t(R.string.select_text_first))
             } else {
                 Notes.add(
                     Note(
@@ -333,7 +333,7 @@ class TextReaderActivity : AppCompatActivity() {
                         position = o.optInt("i"), scroll = o.optDouble("f", 0.0).toFloat(), format = book.format,
                     )
                 )
-                toast("⭐ Notlara eklendi")
+                toast(t(R.string.note_added))
             }
             after?.invoke()
         }
@@ -356,11 +356,11 @@ class TextReaderActivity : AppCompatActivity() {
     private fun showToc() {
         if (!loaded) return
         val entries: List<Pair<String, Int>> = toc.ifEmpty {
-            if (sections <= 1) emptyList() else (0 until sections).map { "Kısım ${it + 1}" to it }
+            if (sections <= 1) emptyList() else (0 until sections).map { t(R.string.place_part, it + 1) to it }
         }
-        val items = (listOf("Başa dön" to -1) + entries)
+        val items = (listOf(t(R.string.back_to_start) to -1) + entries)
         MaterialAlertDialogBuilder(this)
-            .setTitle("İçindekiler")
+            .setTitle(t(R.string.toc))
             .setItems(items.map { it.first }.toTypedArray()) { _, which ->
                 val (_, sec) = items[which]
                 if (sec < 0) web.evaluateJavascript("window.scrollTo(0,0)", null) else goTo(sec, 0f)
@@ -370,10 +370,10 @@ class TextReaderActivity : AppCompatActivity() {
 
     private fun chooseSize() {
         val sizes = intArrayOf(80, 90, 100, 110, 125, 140, 160, 185)
-        val labels = sizes.map { "%$it" }.toTypedArray()
+        val labels = sizes.map { "$it%" }.toTypedArray()
         val cur = sizes.indexOfFirst { it == fontSize() }.coerceAtLeast(0)
         MaterialAlertDialogBuilder(this)
-            .setTitle("Yazı boyutu")
+            .setTitle(t(R.string.text_size))
             .setSingleChoiceItems(labels, cur) { d, which ->
                 Prefs.setInt(this, "text_size", sizes[which]); restyleKeepingPlace(); d.dismiss()
             }.show()
@@ -381,7 +381,7 @@ class TextReaderActivity : AppCompatActivity() {
 
     private fun chooseTheme() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Tema")
+            .setTitle(t(R.string.theme))
             .setSingleChoiceItems(themes.map { it.first }.toTypedArray(), themeIndex()) { d, which ->
                 Prefs.setInt(this, "text_theme", which); restyleKeepingPlace(); d.dismiss()
             }.show()

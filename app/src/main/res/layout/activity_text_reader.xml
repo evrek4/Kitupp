@@ -27,7 +27,7 @@
         <ImageButton android:id="@+id/prev"
             android:layout_width="56dp" android:layout_height="match_parent"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Önceki bölüm" android:src="@drawable/ic_prev"
+            android:contentDescription="@string/prev_page" android:src="@drawable/ic_prev"
             app:tint="@android:color/white" />
         <TextView android:id="@+id/chapterText"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
@@ -35,7 +35,7 @@
         <ImageButton android:id="@+id/next"
             android:layout_width="56dp" android:layout_height="match_parent"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Sonraki bölüm" android:src="@drawable/ic_next"
+            android:contentDescription="@string/next_page" android:src="@drawable/ic_next"
             app:tint="@android:color/white" />
     </LinearLayout>
 </LinearLayout>

@@ -204,7 +204,7 @@ object Downloads {
             set(key, null)
             done.tryEmit(key to book)
             launch(Dispatchers.Main) {
-                ctx.toast(if (book != null) "İndirildi: ${book.title}" else "İndirme başarısız: $title")
+                ctx.toast(if (book != null) t(R.string.downloaded, book.title) else t(R.string.download_failed, title))
             }
             if (book != null) Covers.ensure(ctx, book)
         }

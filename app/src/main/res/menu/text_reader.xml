@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-    <item android:id="@+id/action_star" android:icon="@drawable/ic_star" android:title="Seçili metni nota ekle"
+    <item android:id="@+id/action_star" android:icon="@drawable/ic_star" android:title="@string/star_text"
         app:showAsAction="always" />
-    <item android:id="@+id/action_notes" android:icon="@drawable/ic_notes" android:title="Bu kitabın notları"
+    <item android:id="@+id/action_notes" android:icon="@drawable/ic_notes" android:title="@string/book_notes_menu"
         app:showAsAction="always" />
-    <item android:id="@+id/action_toc" android:icon="@drawable/ic_toc" android:title="İçindekiler"
+    <item android:id="@+id/action_toc" android:icon="@drawable/ic_toc" android:title="@string/toc"
         app:showAsAction="always" />
-    <item android:id="@+id/action_size" android:icon="@drawable/ic_text_size" android:title="Yazı boyutu"
+    <item android:id="@+id/action_size" android:icon="@drawable/ic_text_size" android:title="@string/text_size"
         app:showAsAction="ifRoom" />
-    <item android:id="@+id/action_theme" android:icon="@drawable/ic_palette" android:title="Tema"
+    <item android:id="@+id/action_theme" android:icon="@drawable/ic_palette" android:title="@string/theme"
         app:showAsAction="ifRoom" />
 </menu>

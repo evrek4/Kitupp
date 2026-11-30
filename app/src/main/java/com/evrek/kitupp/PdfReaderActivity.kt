@@ -105,7 +105,7 @@ class PdfReaderActivity : AppCompatActivity() {
                     val vertical = pager.orientation != ViewPager2.ORIENTATION_VERTICAL
                     Prefs.setBool(this, "pdf_vertical", vertical)
                     pager.orientation = if (vertical) ViewPager2.ORIENTATION_VERTICAL else ViewPager2.ORIENTATION_HORIZONTAL
-                    toast(if (vertical) "Dikey kaydırma" else "Yatay sayfa çevirme")
+                    toast(if (vertical) t(R.string.scroll_vertical) else t(R.string.scroll_horizontal))
                     true
                 }
                 else -> false
@@ -137,7 +137,7 @@ class PdfReaderActivity : AppCompatActivity() {
             }
             findViewById<ProgressBar>(R.id.loading).visibility = View.GONE
             if (!ok || pageCount == 0) {
-                toast("PDF açılamadı. Dosya taşınmış veya bozuk olabilir.")
+                toast(t(R.string.pdf_open_failed))
                 finish()
                 return@launch
             }
@@ -185,7 +185,7 @@ class PdfReaderActivity : AppCompatActivity() {
         if (pageCount == 0) return
         val page = pager.currentItem
         val input = EditText(this).apply {
-            hint = "Notun veya sayfadan alıntı (boş bırakabilirsin)"
+            hint = t(R.string.page_note_hint)
             minLines = 3
             gravity = android.view.Gravity.TOP
         }
@@ -195,14 +195,14 @@ class PdfReaderActivity : AppCompatActivity() {
             addView(input)
         }
         MaterialAlertDialogBuilder(this)
-            .setTitle("⭐ Sayfa ${page + 1} için not")
+            .setTitle(t(R.string.page_note_title, page + 1))
             .setView(box)
-            .setPositiveButton("Kaydet") { _, _ ->
-                val t = input.text.toString().trim().ifEmpty { "Sayfa ${page + 1} işaretlendi" }
-                Notes.add(Note(bookId = book.id, bookTitle = book.title, text = t, position = page, format = "pdf"))
-                toast("⭐ Notlara eklendi")
+            .setPositiveButton(t(R.string.save)) { _, _ ->
+                val txt = input.text.toString().trim().ifEmpty { t(R.string.page_marked, page + 1) }
+                Notes.add(Note(bookId = book.id, bookTitle = book.title, text = txt, position = page, format = "pdf"))
+                toast(t(R.string.note_added))
             }
-            .setNegativeButton("Vazgeç", null)
+            .setNegativeButton(t(R.string.cancel), null)
             .show()
     }
 
@@ -217,13 +217,13 @@ class PdfReaderActivity : AppCompatActivity() {
             addView(input)
         }
         MaterialAlertDialogBuilder(this)
-            .setTitle("Sayfaya git")
+            .setTitle(t(R.string.goto_page))
             .setView(box)
-            .setPositiveButton("Git") { _, _ ->
+            .setPositiveButton(t(R.string.go)) { _, _ ->
                 val n = input.text.toString().toIntOrNull() ?: return@setPositiveButton
                 pager.setCurrentItem((n - 1).coerceIn(0, pageCount - 1), false)
             }
-            .setNegativeButton("Vazgeç", null)
+            .setNegativeButton(t(R.string.cancel), null)
             .show()
     }
 

@@ -19,8 +19,13 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 class App : Application(), ImageLoaderFactory {
+    companion object {
+        lateinit var instance: App
+    }
+
     override fun onCreate() {
         super.onCreate()
+        instance = this
         Library.init(this)
         Notes.init(this)
         Saved.init(this)
@@ -234,6 +239,9 @@ fun Context.openBook(book: Book) {
     val cls = if (book.format == "pdf") PdfReaderActivity::class.java else TextReaderActivity::class.java
     startActivity(Intent(this, cls).putExtra("id", book.id))
 }
+
+/** Çeviri metni (telefonun diline göre) */
+fun t(id: Int, vararg args: Any): String = App.instance.getString(id, *args)
 
 fun Context.toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 

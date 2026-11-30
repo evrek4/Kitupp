@@ -109,7 +109,7 @@ object Saved {
 
 fun Context.toggleSaved(b: SavedBook) {
     val on = Saved.toggle(b)
-    toast(if (on) "🔖 Kaydedilenlere eklendi" else "Kaydedilenlerden çıkarıldı")
+    toast(if (on) t(R.string.saved_added) else t(R.string.saved_removed))
 }
 
 /**
@@ -127,24 +127,19 @@ object AboutDialog {
             setPadding(pad, pad / 2, pad, 0)
         }
         box.addView(android.widget.TextView(ctx).apply {
-            text = "Basit ve kullanışlı e-kitap okuyucu.\n\n" +
-                "Telefondaki PDF, EPUB ve TXT dosyalarını okur.\n\n" +
-                "Keşfet bölümündeki ücretsiz kitaplar şu kaynaklardan gelir:\n" +
-                "• Internet Archive (archive.org)\n" +
-                "• Project Gutenberg (gutenberg.org)\n\n" +
-                "Kitapların hakları sahiplerine aittir; uygulama yalnızca bu kaynakların herkese açık arama ve indirme hizmetlerini kullanır."
+            text = t(R.string.about_text)
             textSize = 14f
         })
         val ver = android.widget.TextView(ctx).apply {
-            text = "Sürüm $version"
+            text = t(R.string.version, version ?: "")
             alpha = 0.6f
             setPadding(0, pad, 0, 0)
         }
         box.addView(ver)
         val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
-            .setTitle("Kitupp")
+            .setTitle(t(R.string.app_name))
             .setView(box)
-            .setPositiveButton("Tamam", null)
+            .setPositiveButton(t(R.string.ok), null)
             .create()
         ver.setOnLongClickListener {
             dialog.dismiss()
