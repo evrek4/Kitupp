@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500">
+<rect width="1024" height="500" fill="#9A4A1E"/>
+<g transform="translate(150 70) scale(3.35)">
+ <path fill="#5E2A0E" d="M15,44 L54,88 L93,44 L89,41 L54,80 L19,41 Z"/>
+ <path fill="#E8A877" d="M19,40 Q24,35.5 29.5,37 L54,82 Z M89,40 Q84,35.5 78.5,37 L54,82 Z"/>
+ <path fill="#F6C9A0" d="M22.5,34 Q28.5,29.5 35,31.5 L54,82 Z M85.5,34 Q79.5,29.5 73,31.5 L54,82 Z"/>
+ <path fill="#FFF4E6" d="M27,28.5 Q35,23.5 44,27.5 L54,82 Z M81,28.5 Q73,23.5 64,27.5 L54,82 Z"/>
+ <path stroke="#C98A5E" stroke-width="1.3" stroke-linecap="round" d="M32,35 L42,33.5 M34.5,41 L42.5,40 M37,47 L43.5,46.3 M76,35 L66,33.5 M73.5,41 L65.5,40 M71,47 L64.5,46.3"/>
+</g>
+<text x="560" y="265" font-family="DejaVu Serif" font-weight="bold" font-size="120" fill="#FFF4E6">Varak</text>
+<text x="564" y="325" font-family="DejaVu Sans" font-size="34" fill="#F6C9A0">Read freely.</text>
+</svg>
