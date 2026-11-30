@@ -76,6 +76,7 @@ class PdfReaderActivity : AppCompatActivity() {
         if (b == null) { finish(); return }
         book = b
         setContentView(R.layout.activity_pdf_reader)
+        fitSystemBars()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         executor = Executors.newSingleThreadExecutor()
 

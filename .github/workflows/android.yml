@@ -1,4 +1,4 @@
-name: Android APK
+name: Android APK + AAB
 
 on:
   push:
@@ -22,7 +22,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
       - name: İmza anahtarı (varsa Secrets'tan)
         env:
@@ -35,21 +35,27 @@ jobs:
             echo "KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
           fi
 
-      - name: APK derle
-        run: gradle --no-daemon assembleRelease
+      - name: APK + AAB derle
+        run: gradle --no-daemon assembleRelease bundleRelease
 
-      - name: APK adını düzenle
-        run: cp app/build/outputs/apk/release/app-release.apk Kitupp.apk
+      - name: Dosya adlarını düzenle
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk Varak.apk
+          cp app/build/outputs/bundle/release/app-release.aab Varak.aab
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Kitupp-apk
-          path: Kitupp.apk
+          name: Varak
+          path: |
+            Varak.apk
+            Varak.aab
 
       - name: Release oluştur
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Kitupp ${{ github.run_number }}
-          files: Kitupp.apk
+          name: Varak ${{ github.run_number }}
+          files: |
+            Varak.apk
+            Varak.aab
           make_latest: true

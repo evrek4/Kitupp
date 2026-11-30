@@ -1,4 +1,4 @@
-# Kitupp çevirileri. Anahtar sırası values/strings.xml ile aynı.
+# Varak çevirileri. Anahtar sırası values/strings.xml ile aynı.
 # Çalıştırma: python3 tools/i18n/translations.py  (app/src/main/res/values-XX/strings.xml dosyalarını üretir)
 import os, re
 

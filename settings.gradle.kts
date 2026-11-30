@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Kitupp"
+rootProject.name = "Varak"
 include(":app")

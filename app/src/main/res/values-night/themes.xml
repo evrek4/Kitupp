@@ -17,6 +17,6 @@
     <style name="Theme.Kitupp.Reader" parent="Theme.Kitupp">
         <item name="android:statusBarColor">#201A14</item>
         <item name="android:navigationBarColor">#201A14</item>
-        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowBackground">@color/reader_bar</item>
     </style>
 </resources>

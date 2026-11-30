@@ -1,16 +1,25 @@
-# Kitupp
+# Varak
 
-Basit, sade bir Android e-kitap okuyucu.
+A simple, clean e-book reader for Android. *Varak* means "leaf / page of a book" in Ottoman Turkish, Arabic and Persian.
 
-## Özellikler
-- **Kitaplığım:** Telefondaki PDF, EPUB ve TXT dosyalarını ekle (tek tek veya klasör taratarak). Kapaklar otomatik çıkar, okuma yüzdesi ve kaldığın sayfa kaydedilir.
-- **Keşfet:** Internet Archive ve Project Gutenberg'deki ücretsiz, serbest kitapları ara, indir ve oku; istersen indirmeden kaydet.
-- **Notlar ve dipnotlar:** Seçtiğin metni yıldızla notlara ekle, (1) gibi dipnotları yerinde aç.
-- **PDF okuyucu:** Sayfa çevirme (yatay) veya dikey kaydırma, iki parmakla / çift dokunarak yakınlaştırma, gece modu, sayfaya git, kenarlara dokunarak sayfa çevirme.
-- **EPUB / TXT okuyucu:** Yazı boyutu, Açık / Sepya / Koyu tema, içindekiler, kaldığın yeri hatırlama.
-- Dosya yöneticisinden "Birlikte aç → Kitupp" desteği.
+## Features
+- **My books:** Add PDF, EPUB and TXT files from your phone (one by one or by scanning a folder). Covers are extracted automatically; progress and last position are saved.
+- **Discover:** Search, download and read free public-domain books from Internet Archive and Project Gutenberg, in any language. Save books without downloading them.
+- **Notes & footnotes:** Select text and tap the star to add it to the book's notes; footnotes like (1) open in place as a popup.
+- **PDF reader:** Horizontal paging or vertical scrolling, pinch / double-tap zoom, night mode, go to page, tap edges to turn pages.
+- **EPUB / TXT reader:** Continuous reading, font size, Light / Sepia / Dark themes, table of contents, remembers your place.
+- Share books, "Open with → Varak" from file managers, 13 interface languages.
 
-## Derleme
-Her `main` push'unda GitHub Actions APK'yı derler ve **Releases** kısmına `Kitupp.apk` olarak koyar.
+## Download
+Latest APK (always the newest build):
+https://github.com/evrek4/Kitupp/releases/latest/download/Varak.apk
 
-İmza: Secrets'ta `KS_B64` (keystore'un base64 hali) ve `KS_PASS` varsa onlar kullanılır; yoksa repodaki `app/kitupp.jks` kullanılır. Böylece her yeni sürüm eskisinin üstüne kurulur.
+## Build
+Every push to `main` builds with GitHub Actions and publishes a release containing:
+- `Varak.apk` – install directly on a phone
+- `Varak.aab` – upload to Google Play Console
+
+Signing: if the repository secrets `KS_B64` (base64 keystore) and `KS_PASS` exist they are used; otherwise `app/kitupp.jks` from the repo is used.
+
+## Privacy
+See [PRIVACY.md](PRIVACY.md).

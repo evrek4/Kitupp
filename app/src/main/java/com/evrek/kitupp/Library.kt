@@ -254,3 +254,23 @@ object Prefs {
     fun str(ctx: Context, key: String): String? = p(ctx).getString(key, null)?.ifBlank { null }
     fun setStr(ctx: Context, key: String, v: String?) = p(ctx).edit().putString(key, v).apply()
 }
+
+/**
+ * Android 15+ (targetSdk 35/36) uygulamayı kenardan kenara çizer; içerik durum çubuğunun
+ * ve gezinme çubuğunun altına kaymasın diye kök görünüme sistem çubuğu + çentik + klavye
+ * boşluğu kadar dolgu verir. Eski Android'lerde de aynı görünür.
+ */
+fun androidx.appcompat.app.AppCompatActivity.fitSystemBars() {
+    androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+    val root = findViewById<android.view.View>(android.R.id.content)
+    androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+        val bars = insets.getInsets(
+            androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+        )
+        val ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
+        v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+        androidx.core.view.WindowInsetsCompat.CONSUMED
+    }
+    androidx.core.view.ViewCompat.requestApplyInsets(root)
+}

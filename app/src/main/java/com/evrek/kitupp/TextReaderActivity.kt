@@ -73,6 +73,7 @@ class TextReaderActivity : AppCompatActivity() {
         if (b == null) { finish(); return }
         book = b
         setContentView(R.layout.activity_text_reader)
+        fitSystemBars()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
